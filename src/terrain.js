@@ -22,7 +22,8 @@ const noiseT = createNoise2D(57);
 export function mudAt(s, w, side) {
   const o = side > 0 ? 0 : 300;
   const n = fbm(noiseM, s * 0.018 + o, w * 0.035, 3);
-  return smoothstep(0.16, 0.36, n) * smoothstep(6, 14, w) * smoothstep(42, 32, w);
+  const k = 0.28 * smoothstep(26, 50, w); // the low-tide zone is mostly mud
+  return smoothstep(0.16 - k, 0.36 - k, n) * smoothstep(6, 14, w) * smoothstep(72, 62, w);
 }
 
 /**

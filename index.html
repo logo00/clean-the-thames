@@ -18,6 +18,11 @@
       </div>
       <div class="stats"><b id="trash-total">0</b> pieces collected · <b id="finds-count">0</b> finds</div>
       <div class="where" id="where"></div>
+      <div class="tide-row">
+        <span class="label">Tide</span>
+        <div class="bar tide-bar"><div id="tide-fill"></div></div>
+        <span id="tide-text"></span>
+      </div>
       <div class="hud-sub">
         <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · I: cabinet · M: map</span>
         <span class="touch-hint">Stick to walk · tap trash or press Pick up · drag to look</span>
@@ -25,12 +30,29 @@
     </div>
 
     <div id="top-buttons">
+      <button id="btn-settings" class="ui-btn" type="button" aria-label="Settings">⚙</button>
       <button id="btn-map" class="ui-btn" type="button">Map</button>
       <button id="btn-cabinet" class="ui-btn" type="button">Finds cabinet</button>
     </div>
     <div id="loading">Loading the river…</div>
+    <div id="settings" class="hidden">
+      <div class="set-row">
+        <span>Sound</span>
+        <button class="ui-btn small" id="set-sound" type="button">On</button>
+      </div>
+      <div class="set-row">
+        <span>Quality</span>
+        <div class="seg" id="set-quality">
+          <button type="button" data-q="auto">Auto</button>
+          <button type="button" data-q="high">High</button>
+          <button type="button" data-q="low">Low</button>
+        </div>
+      </div>
+      <div class="set-note" id="set-note"></div>
+    </div>
     <button id="btn-pickup" class="ui-btn" type="button" disabled>Pick up</button>
 
+    <div id="target-label" class="hidden"><b id="tl-name"></b><span id="tl-kind"></span></div>
     <div id="toasts" aria-live="polite"></div>
 
     <div id="find-card" class="modal hidden" role="dialog" aria-modal="true">

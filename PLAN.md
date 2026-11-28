@@ -19,7 +19,9 @@ A browser game: walk the Thames foreshore between **Putney Bridge and Tower Brid
 | Targeting | Desktop: mouse aims a reticle, click picks up within reach. Mobile: auto-lock nearest item + "Pick up" button. |
 | Loot | Trash fills the bag; empty at bins by river stairs. Chance of a special find rises with total trash collected. Tiers: uncommon (pipe stems, Victorian sherds) → rare (pipe bowls, Delftware) → very rare Elizabethan → extremely rare Roman. Roman finds weighted towards London Bridge, Elizabethan towards Bankside. |
 | Finds cabinet | Collection screen with descriptions; progress saved in the browser. |
-| Tide | Falling tide: the water goes out over a session, exposing more foreshore. |
+| Tide | Compressed 24-minute cycle (`src/tide.js`), every session starts on a falling tide. Low water exposes the muddy lower foreshore (better finds); the rising tide washes away trash and pushes you up the beach. |
+| Sound | Synthesised with Web Audio (`src/audio.js`): lapping water, city hum, gulls, footsteps, pickups, finds, bin. Mute in settings. |
+| Quality | Auto / High / Low (`src/settings.js`); Auto picks Low on touch devices and ≤4-core machines. |
 | Hosting | Static site on GitHub Pages, deployed by `.github/workflows/deploy.yml` on every push to `main`. No database: progress is saved in the player's browser. |
 
 ## Milestones

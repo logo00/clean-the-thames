@@ -2,7 +2,7 @@
 import { FINDS } from './items.js';
 
 const SAVE_KEY = 'clean-the-thames:save:v1';
-export const BAG_CAPACITY = 30;
+export const BAG_CAPACITY = 200; // 200 paper/foil, 100 plastic bits, or 25 bottles / cans / large plastic
 
 /**
  * Chance that picking up one piece of trash reveals a find underneath.

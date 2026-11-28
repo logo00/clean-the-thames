@@ -9,22 +9,26 @@ import { createUI } from './ui.js';
 import { createWorld } from './world.js';
 import { createMap, describePosition } from './map.js';
 import { RIVER, toWorld, bankAt, frameAt } from './river.js';
-import { groundHeight } from './terrain.js';
+import { groundHeight, mudAt } from './terrain.js';
+import { createTide } from './tide.js';
+import { createAudio } from './audio.js';
+import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
 import {
   BAG_CAPACITY, findChance, rollFind, regionBias, loadProgress, saveProgress, bagFill,
 } from './loot.js';
 import { verticalGradient } from './geometry.js';
 
+const quality = resolveQuality();
 const canvas = document.getElementById('game');
-const renderer = new THREE.WebGLRenderer({ canvas, antialias: true });
-renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.name === 'high' });
+renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
 renderer.shadowMap.enabled = true;
-renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
 
 const scene = new THREE.Scene();
 const HORIZON = '#c4ccc9';
-scene.fog = new THREE.Fog(HORIZON, 90, 480);
+scene.fog = new THREE.Fog(HORIZON, 90, quality.fogFar);
 scene.background = new THREE.Color(HORIZON);
 
 // Sky dome with a soft gradient (overcast London).
@@ -40,17 +44,19 @@ scene.background = new THREE.Color(HORIZON);
 scene.add(new THREE.HemisphereLight('#dfe6ea', '#5b5446', 1.4));
 const sun = new THREE.DirectionalLight('#fff2dc', 2.1);
 sun.castShadow = true;
-sun.shadow.mapSize.set(2048, 2048);
+sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
 Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, near: 1, far: 140 });
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-25, 40, 35);
 
 // ---------------------------------------------------------------- world
-const water = createWaterMaterial({ pixel: 0.4, level: 0 });
+const tide = createTide();
+const audio = createAudio();
+const water = createWaterMaterial({ pixel: 0.4, level: tide.level });
 const progress = loadProgress();
-const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a) });
-const world = createWorld(scene, { waterMaterial: water.material, trash });
+const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a), level: () => tide.level });
+const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
 const player = buildPlayer(scene);
 const controls = createControls({
   stick: document.getElementById('stick'),
@@ -107,7 +113,13 @@ function faceRiver(snap) {
 
 // start where we left off, or at Queenhithe in the City of London
 const startJump = RIVER.jumps.find((j) => j.name === 'Queenhithe') || RIVER.jumps[0];
-if (progress.position) placeAt(progress.position.s, progress.position.w, progress.position.side);
+if (progress.position) {
+  // the tide restarts each session, so make sure the saved spot is above the water
+  const { s, side } = progress.position;
+  let w = progress.position.w;
+  while (w > 1.5 && groundHeight(s, w, side) < tide.level + 0.2) w -= 0.5;
+  placeAt(s, w, side);
+}
 else placeAt(startJump.s + 12, 9, startJump.side === 'north' ? 1 : -1);
 
 function refreshStats() {
@@ -126,8 +138,7 @@ function footing(x, z) {
   if (w < 0.6) return null;
   if (world.isBlocked(r.s, w, side, 0.25)) return null;
   const h = groundHeight(r.s, w, side);
-  if (h < -MAX_WADE) return null;
-  return { s: r.s, w, side, h };
+  return { s: r.s, w, side, h, deep: h < tide.level - MAX_WADE };
 }
 
 function bagHasRoomFor(item) {
@@ -139,6 +150,7 @@ function warnBagFull(time) {
   if (time - state.lastFullWarn < 2.5) return;
   state.lastFullWarn = time;
   ui.toast('Bag full: empty it at a BAG DROP bin by the river stairs', 'warn');
+  audio.full();
 }
 
 function requestPickup(item) {
@@ -152,8 +164,12 @@ function collect(item) {
   if (item.kind === 'trash') {
     progress.bag.push(item.type.id);
     progress.totalTrash += 1;
-    if (Math.random() < findChance(progress.totalTrash)) {
+    audio.pickup(item.type.id);
+    // the low-tide mud holds the best finds
+    const lowBonus = item.h < 0 ? 1.6 : 1;
+    if (Math.random() < Math.min(0.5, findChance(progress.totalTrash) * lowBonus)) {
       const find = rollFind(progress.totalTrash, Math.random, regionBias(item.s, item.side, LANDMARKS));
+      audio.glint();
       // reveal it in the mud just beside where the trash was
       const s = item.s + (Math.random() - 0.5) * 0.7;
       const w = Math.max(0.8, item.w + (Math.random() - 0.5) * 0.7);
@@ -168,6 +184,7 @@ function collect(item) {
     rec.count += 1;
     progress.found[f.id] = rec;
     ui.showFind(f);
+    audio.find(f.tier);
   }
   saveProgress(progress);
   refreshStats();
@@ -183,6 +200,7 @@ function emptyBagIfAtBin(time) {
   saveProgress(progress);
   refreshStats();
   ui.toast(`Emptied ${n} piece${n === 1 ? '' : 's'} into the bin. Thank you!`, 'good');
+  audio.bin();
   stairs.bin.lidOpenUntil = time + 0.8;
 }
 
@@ -238,9 +256,11 @@ function turnTowards(dx, dz, dt) {
 
 function tryMove(dx, dz, step) {
   const candidates = [[state.x + dx * step, state.z + dz * step], [state.x + dx * step, state.z], [state.x, state.z + dz * step]];
+  const here = footing(state.x, state.z);
   for (const [nx, nz] of candidates) {
     const f = footing(nx, nz);
-    if (f) { state.x = nx; state.z = nz; state.s = f.s; state.side = f.side; return true; }
+    // deep water is off limits, unless it's a step up out of water the tide has risen over
+    if (f && (!f.deep || (here && f.h > here.h))) { state.x = nx; state.z = nz; state.s = f.s; state.side = f.side; return true; }
   }
   return false;
 }
@@ -248,6 +268,8 @@ function tryMove(dx, dz, step) {
 function tick() {
   const dt = Math.min(clock.getDelta(), 0.05);
   const time = clock.elapsedTime;
+  tide.update(dt);
+  water.setLevel(tide.level);
 
   // Movement relative to the camera's view.
   const input = modalOpen() ? { x: 0, y: 0 } : controls.vector;
@@ -297,6 +319,23 @@ function tick() {
   }
   state.speed = THREE.MathUtils.lerp(state.speed, wantSpeed, 0.15);
 
+  // if the incoming tide has covered where you stand, it nudges you up the beach
+  const fNow = footing(state.x, state.z);
+  if (fNow && fNow.deep && !state.pick) {
+    const [x, z] = toWorld(fNow.s, fNow.side * (bankAt(fNow.s, fNow.side) - Math.max(0.8, fNow.w - 1.6 * dt)));
+    state.x = x; state.z = z;
+    if (time - (state.lastTideWarn || -10) > 6) { state.lastTideWarn = time; ui.toast('The tide is coming in!', 'warn'); }
+  }
+
+  // footsteps
+  state.stepDist = (state.stepDist || 0) + state.speed * dt;
+  if (state.stepDist > 0.72) {
+    state.stepDist = 0;
+    if (fNow) audio.step(mudAt(fNow.s, fNow.w, fNow.side) > 0.5 || fNow.h < tide.level + 0.3);
+  }
+  if (fNow) audio.update(dt, Math.max(0, Math.min(1, 1 - (fNow.h - tide.level) / 1.5)));
+  updateTideGauge();
+
   emptyBagIfAtBin(time);
 
   let bend = 0;
@@ -325,6 +364,7 @@ function tick() {
     camera.lookAt(...o.look);
   }
   targeting.update(time, player.root.position);
+  updateTargetLabel();
   ui.setPickupEnabled(!!targeting.target && !modalOpen());
   const where = describePosition(state.s, state.side);
   whereEl.textContent = where;
@@ -341,6 +381,70 @@ function tick() {
 }
 
 const whereEl = document.getElementById('where');
+const tLabel = document.getElementById('target-label');
+const tName = document.getElementById('tl-name');
+const tKind = document.getElementById('tl-kind');
+const tmpV = new THREE.Vector3();
+let labelFor = null;
+/** Name the item you're aiming at (trash is identified; finds stay a mystery until picked up). */
+function updateTargetLabel() {
+  const t = targeting.target;
+  if (!t || modalOpen()) { tLabel.classList.add('hidden'); labelFor = null; return; }
+  tmpV.copy(t.mesh.position);
+  tmpV.y += 0.45;
+  tmpV.project(camera);
+  if (tmpV.z > 1) { tLabel.classList.add('hidden'); return; }
+  tLabel.style.left = `${((tmpV.x + 1) / 2) * window.innerWidth}px`;
+  tLabel.style.top = `${((1 - tmpV.y) / 2) * window.innerHeight}px`;
+  tLabel.classList.remove('hidden');
+  if (labelFor === t && t.kind === 'find') return;
+  labelFor = t;
+  if (t.kind === 'find') {
+    tLabel.className = 'find';
+    tName.textContent = 'Something glinting…';
+    tKind.textContent = 'pick it up to find out';
+  } else {
+    const room = BAG_CAPACITY - bagFill(progress, volumeOf);
+    const fits = t.type.volume <= room;
+    tLabel.className = fits ? '' : 'toobig';
+    tName.textContent = t.type.name;
+    tKind.textContent = fits ? `${t.type.classLabel} · ${t.type.volume} of ${BAG_CAPACITY}` : `${t.type.classLabel} · bag too full`;
+  }
+}
+const tideFill = document.getElementById('tide-fill');
+const tideText = document.getElementById('tide-text');
+let lastGauge = -1;
+function updateTideGauge() {
+  const now = performance.now();
+  if (now - lastGauge < 1000) return;
+  lastGauge = now;
+  tideFill.style.width = `${(tide.fraction * 100).toFixed(0)}%`;
+  const mins = Math.max(1, Math.round(tide.untilTurn / 60));
+  tideText.textContent = tide.falling ? `going out · low in ${mins} min` : `coming in · high in ${mins} min`;
+}
+
+// settings panel: sound and quality
+{
+  const panel = document.getElementById('settings');
+  const soundBtn = document.getElementById('set-sound');
+  const note = document.getElementById('set-note');
+  const seg = document.getElementById('set-quality');
+  const refresh = () => {
+    soundBtn.textContent = audio.muted ? 'Off' : 'On';
+    const choice = getQualityChoice();
+    for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.q === choice);
+    note.textContent = choice === 'auto' ? `Auto chose ${quality.name} for this device.` : 'Changing quality reloads the game.';
+  };
+  document.getElementById('btn-settings').addEventListener('click', () => { panel.classList.toggle('hidden'); refresh(); });
+  soundBtn.addEventListener('click', () => { audio.setMuted(!audio.muted); refresh(); });
+  seg.addEventListener('click', (e) => {
+    const q = e.target.dataset?.q;
+    if (!q || q === getQualityChoice()) return;
+    setQualityChoice(q);
+    savePosition(true);
+    location.reload();
+  });
+}
 ui.onPickupButton(() => { if (targeting.target) requestPickup(targeting.target); });
 
 // first load: build the river around the start point before showing it
@@ -356,4 +460,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality };

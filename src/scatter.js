@@ -8,7 +8,7 @@ import { makeGrainTexture, makeWoodTexture, makeSoftTexture, makeStoneBlockTextu
 import { groundHeight, mudAt, wrackLineW } from './terrain.js';
 import { bankAt, toWorld } from './river.js';
 
-const W_MAX = 42;          // scatter out to here from the wall (beyond is under water)
+const W_MAX = 66;          // scatter out to here from the wall (covers the low-tide zone)
 
 // Shapes are unit-sized; per-instance scale comes from `size` and `stretch`.
 const SHAPES = {
@@ -42,40 +42,40 @@ const SHAPES = {
  */
 const TYPES = [
   { name: 'pebble', shape: 'pebble', variants: 3, map: 'grain', density: 3.0, size: [0.04, 0.11],
-    stretch: [[0.8, 1.3], [0.45, 0.8], [0.7, 1.1]], band: [-0.7, 3], cluster: 0.35, view: 55,
+    stretch: [[0.8, 1.3], [0.45, 0.8], [0.7, 1.1]], band: [-2.1, 3], cluster: 0.35, view: 55,
     tints: ['#a49d90', '#8f8679', '#b8ad97', '#7a7468', '#c2b8a6', '#6d6a63'] },
   { name: 'stone', shape: 'lump', variants: 3, map: 'grain', density: 1.0, size: [0.1, 0.42],
-    stretch: [[0.8, 1.3], [0.5, 0.85], [0.7, 1.2]], band: [-0.7, 3], cluster: 0.5, view: 110, shadow: true,
+    stretch: [[0.8, 1.3], [0.5, 0.85], [0.7, 1.2]], band: [-2.1, 3], cluster: 0.5, view: 110, shadow: true,
     tints: ['#8e8573', '#7d7466', '#9b8f7a', '#6a6457', '#a8a08f'] },
   { name: 'coal', shape: 'nodule', variants: 2, map: 'grain', density: 0.6, size: [0.03, 0.08],
-    stretch: [[0.8, 1.2], [0.6, 0.9], [0.8, 1.2]], band: [-0.5, 3], cluster: 0.7, view: 45,
+    stretch: [[0.8, 1.2], [0.6, 0.9], [0.8, 1.2]], band: [-2.1, 3], cluster: 0.7, view: 45,
     tints: ['#2a2826', '#33302c', '#1f1e1c'] },
   { name: 'flint', shape: 'nodule', variants: 2, map: 'grain', density: 0.35, size: [0.06, 0.16],
-    stretch: [[0.9, 1.6], [0.6, 0.9], [0.7, 1.1]], band: [-0.6, 3], cluster: 0.5, view: 60,
+    stretch: [[0.9, 1.6], [0.6, 0.9], [0.7, 1.1]], band: [-2.1, 3], cluster: 0.5, view: 60,
     tints: ['#3e3d3b', '#55524c', '#d8d2c2'] },
   { name: 'chalk', shape: 'lump', variants: 2, map: 'grain', density: 0.15, size: [0.08, 0.25],
-    stretch: [[0.8, 1.3], [0.6, 0.9], [0.8, 1.2]], band: [-0.4, 3], cluster: 0.8, view: 70,
+    stretch: [[0.8, 1.3], [0.6, 0.9], [0.8, 1.2]], band: [-2.1, 3], cluster: 0.8, view: 70,
     tints: ['#e6e1d3', '#d9d3c2'] },
   { name: 'brick', shape: 'brick', variants: 2, map: 'soft', density: 0.5, size: [0.12, 0.26],
-    stretch: [[0.6, 1], [0.9, 1.1], [0.8, 1.1]], band: [-0.6, 3], cluster: 0.75, view: 80, nearWall: 1.4, shadow: true,
+    stretch: [[0.6, 1], [0.9, 1.1], [0.8, 1.1]], band: [-2.1, 3], cluster: 0.75, view: 80, nearWall: 1.4, shadow: true,
     tints: ['#a0523a', '#8e4430', '#b86a48', '#7a3b2b', '#c9a27a'] },
   { name: 'tile', shape: 'tile', variants: 2, map: 'soft', density: 0.3, size: [0.1, 0.22],
-    stretch: [[0.7, 1.1], [1, 1], [0.6, 1]], band: [-0.6, 3], cluster: 0.6, view: 60, flat: true,
+    stretch: [[0.7, 1.1], [1, 1], [0.6, 1]], band: [-2.1, 3], cluster: 0.6, view: 60, flat: true,
     tints: ['#b5603e', '#a45536', '#c07a52'] },
   { name: 'oyster', shape: 'shell', variants: 3, map: 'soft', density: 0.5, size: [0.05, 0.09],
-    stretch: [[1, 1.5], [0.8, 1.2], [0.7, 1]], band: [-0.6, 2.5], cluster: 0.65, view: 45, flat: true,
+    stretch: [[1, 1.5], [0.8, 1.2], [0.7, 1]], band: [-2.1, 2.5], cluster: 0.65, view: 45, flat: true,
     tints: ['#d6d2c8', '#bdb8ac', '#c9c3b2', '#a8a59d'] },
   { name: 'mussel', shape: 'shell', variants: 2, map: 'soft', density: 0.4, size: [0.025, 0.05],
-    stretch: [[1.6, 2.2], [0.8, 1.1], [0.8, 1]], band: [-0.6, 1.5], cluster: 0.75, view: 35, flat: true,
+    stretch: [[1.6, 2.2], [0.8, 1.1], [0.8, 1]], band: [-2.1, 1.5], cluster: 0.75, view: 35, flat: true,
     tints: ['#2a3040', '#3a3f4d', '#23262f'] },
   { name: 'bone', shape: 'stick', variants: 2, map: 'soft', density: 0.1, size: [0.12, 0.32],
-    stretch: [[0.12, 0.2], [1, 1], [0.12, 0.2]], band: [-0.5, 3], cluster: 0.4, view: 55, lying: true,
+    stretch: [[0.12, 0.2], [1, 1], [0.12, 0.2]], band: [-2.1, 3], cluster: 0.4, view: 55, lying: true,
     tints: ['#ddd3b8', '#c9bc9a', '#e6dcc4'] },
   { name: 'driftwood', shape: 'stick', variants: 3, map: 'wood', density: 0.1, size: [0.35, 1.6],
-    stretch: [[0.05, 0.11], [1, 1], [0.05, 0.11]], band: [-0.4, 3], cluster: 0.5, view: 100, lying: true,
+    stretch: [[0.05, 0.11], [1, 1], [0.05, 0.11]], band: [-2.1, 3], cluster: 0.5, view: 100, lying: true,
     nearWall: 1.8, shadow: true, tints: ['#8a7a62', '#6e604c', '#9c8b70', '#5c5040'] },
   { name: 'weed', shape: 'weed', variants: 2, map: 'grain', density: 1.2, size: [0.1, 0.3],
-    stretch: [[0.9, 1.6], [0.25, 0.5], [0.9, 1.6]], band: [-0.7, 0.7], cluster: 0.75, view: 70, mudShy: 0.3,
+    stretch: [[0.9, 1.6], [0.25, 0.5], [0.9, 1.6]], band: [-2.1, 0.7], cluster: 0.75, view: 70, mudShy: 0.3,
     tints: ['#4f5a35', '#5d5f33', '#3f4a2c', '#6b6a3a'] },
   // ---- strandline (wrack) debris left by the last high tide
   { name: 'twig', shape: 'stick', variants: 3, map: 'wood', zone: 'wrack', perMetre: 12, spread: 0.7,
@@ -104,12 +104,12 @@ const TYPES = [
     size: [0.2, 0.55], stretch: [[0.02, 0.03], [1, 1], [0.02, 0.03]], lying: true, view: 40,
     tints: ['#c9b98a', '#a8966a', '#d8cba0'] },
   { name: 'rubble', shape: 'slab', variants: 3, map: 'stone', density: 0.025, size: [0.35, 1.0],
-    stretch: [[0.8, 1.4], [0.5, 0.9], [0.7, 1.2]], band: [-0.7, 3], cluster: 0.6, view: 140, shadow: true,
+    stretch: [[0.8, 1.4], [0.5, 0.9], [0.7, 1.2]], band: [-2.1, 3], cluster: 0.6, view: 140, shadow: true,
     tints: ['#9a968c', '#8a867b', '#a9a497'] },
 ];
 
 /** Shared geometry and materials; builds the debris for one stretch of one bank. */
-export function createScatterKit() {
+export function createScatterKit({ density = 1 } = {}) {
   const maps = {
     grain: makeGrainTexture(),
     soft: makeSoftTexture(),
@@ -158,7 +158,7 @@ export function createScatterKit() {
       const push = (s, w, h) => items.push({ s, w, h, r1: rand(), r2: rand(), r3: rand(), r4: rand(), r5: rand(), r6: rand(), v: Math.floor(rand() * t.variants) });
       if (t.zone) {
         // zoned debris: sample straight onto the strandline or the foot of the wall
-        const n = Math.round(t.perMetre * len);
+        const n = Math.round(t.perMetre * len * density);
         for (let i = 0; i < n; i++) {
           const s = s0 + rand() * len;
           let w;
@@ -176,7 +176,7 @@ export function createScatterKit() {
           push(s, w, h);
         }
       } else {
-        const attempts = Math.round(t.density * area * 1.7);
+        const attempts = Math.round(t.density * area * 1.7 * density);
         const mudShy = t.mudShy ?? 0.85;
         for (let i = 0; i < attempts; i++) {
           const s = s0 + rand() * len;

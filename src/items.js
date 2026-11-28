@@ -28,47 +28,102 @@ const lay = (g) => g.rotateZ(Math.PI / 2);
 export const TRASH_SCALE = 1.6;
 
 // ------------------------------------------------------------------ TRASH
-// volume = space taken in the bag; weight = how often it turns up.
-export const TRASH_TYPES = [
+// The bag holds BAG_CAPACITY units. Each class takes a fixed share, so a full bag is
+// 200 bits of paper or foil, 100 bits of plastic, or 25 bottles, cans or large plastic items.
+export const TRASH_CLASSES = {
+  paper: { label: 'Paper & foil', volume: 1 },
+  bit: { label: 'Plastic bit', volume: 2 },
+  bottle: { label: 'Bottle or can', volume: 8 },
+  large: { label: 'Large plastic', volume: 8 },
+  bulky: { label: 'Bulky item', volume: 20 },
+  huge: { label: 'Very bulky', volume: 50 },
+};
+
+// weight = how often it turns up
+const TRASH_DEFS = [
+  // ---- paper & foil (1)
   {
-    id: 'wipe', name: 'Wet wipe', volume: 1, weight: 7, mat: 'cloth',
+    id: 'wipe', name: 'Wet wipe', cls: 'paper', weight: 7, mat: 'cloth',
     variants: [['#bdb9ad', '#e8e5dc'], ['#a9a497', '#d6d1c4']],
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.2, 0.006, 0.17, 3, 1, 3), a, b), 0.025, s),
   },
   {
-    id: 'can', name: 'Drinks can', volume: 1, weight: 6, mat: 'metal',
+    id: 'crisps', name: 'Crisp packet', cls: 'paper', weight: 5, mat: 'glossy',
+    variants: [['#b8891a', '#f2c230'], ['#8f1f2a', '#d84a4a'], ['#3b2d7a', '#6a55c4'], ['#1f6a8a', '#44a8cf']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.16, 0.014, 0.12, 3, 1, 2), a, b), 0.018, s),
+  },
+  {
+    id: 'paper', name: 'Soggy newspaper', cls: 'paper', weight: 4, mat: 'cloth',
+    variants: [['#9e9a8c', '#d9d4c3'], ['#a8a08a', '#e0d8c0']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.22, 0.005, 0.16, 3, 1, 3), a, b), 0.03, s),
+  },
+  {
+    id: 'foil', name: 'Scrap of foil', cls: 'paper', weight: 4, mat: 'metal',
+    variants: [['#8c8f93', '#e2e5e8']],
+    build: ([a, b], s) => jitter(part(new THREE.IcosahedronGeometry(0.035, 0).scale(1.3, 0.6, 1), a, b), 0.012, s),
+  },
+  {
+    id: 'wrapper', name: 'Sweet wrapper', cls: 'paper', weight: 4, mat: 'glossy',
+    variants: [['#7a1f6a', '#c94fb0'], ['#1f6a3a', '#4fc97a'], ['#b8601a', '#f2a030']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.06, 0.012, 0.03), a, b),
+      part(new THREE.ConeGeometry(0.018, 0.025, 4).rotateZ(Math.PI / 2).translate(0.042, 0, 0), a, b),
+      part(new THREE.ConeGeometry(0.018, 0.025, 4).rotateZ(-Math.PI / 2).translate(-0.042, 0, 0), a, b),
+    ]), 0.004, s),
+  },
+  {
+    id: 'butt', name: 'Cigarette butt', cls: 'paper', weight: 4, mat: 'soft',
+    variants: [['#c2843a', '#e0b070']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.005, 0.005, 0.02, 5), a, b),
+      part(new THREE.CylinderGeometry(0.005, 0.005, 0.015, 5).translate(0, 0.0175, 0), '#cfcac0', '#f2f0ea'),
+    ])),
+  },
+  // ---- bits of plastic (2)
+  {
+    id: 'shards', name: 'Plastic fragments', cls: 'bit', weight: 6, mat: 'plastic',
+    variants: [['#2f62a8', '#5f8fd8'], ['#c23a2f', '#e8685a'], ['#d8d2c0', '#f5f2ea'], ['#3f8a4a', '#6fba7a']],
+    build: ([a, b], s) => merge([0, 1, 2].map((i) =>
+      jitter(part(new THREE.BoxGeometry(0.035, 0.006, 0.025).rotateY(i * 1.3).translate(i * 0.025 - 0.025, 0, (i % 2) * 0.02), a, b), 0.006, s + i))),
+  },
+  {
+    id: 'straw', name: 'Plastic straw', cls: 'bit', weight: 3, mat: 'plastic',
+    variants: [['#c23a5a', '#f08aa0'], ['#e8e8e8', '#ffffff'], ['#2f8a8a', '#6fd0d0']],
+    build: ([a, b]) => lay(part(new THREE.CylinderGeometry(0.004, 0.004, 0.2, 5), a, b)),
+  },
+  {
+    id: 'lid', name: 'Bottle top', cls: 'bit', weight: 4, mat: 'plastic',
+    variants: [['#1d4f9e', '#2f6ed0'], ['#c23a2f', '#e8685a'], ['#e8e8e8', '#ffffff'], ['#2c6b35', '#55a35c']],
+    build: ([a, b]) => part(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 8), a, b),
+  },
+  {
+    id: 'cottonbud', name: 'Cotton bud sticks', cls: 'bit', weight: 3, mat: 'plastic',
+    variants: [['#4f8fcf', '#d8e8f5'], ['#e0e0e0', '#ffffff']],
+    build: ([a, b]) => merge([0, 1, 2].map((i) =>
+      part(lay(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 4)).translate(0, 0, i * 0.012 - 0.012).rotateY(i * 0.4), a, b))),
+  },
+  {
+    id: 'bag', name: 'Plastic bag', cls: 'bit', weight: 3, mat: 'plastic',
+    variants: [['#c9c6bd', '#f2f0ea'], ['#3f6fa8', '#78a3d6']],
+    build: ([a, b], s) => jitter(part(new THREE.IcosahedronGeometry(0.12, 0).scale(1.3, 0.35, 1), a, b), 0.05, s),
+  },
+  // ---- bottles and cans (8)
+  {
+    id: 'can', name: 'Drinks can', cls: 'bottle', weight: 5, mat: 'metal',
     variants: [['#8f1d1d', '#d23a2f'], ['#1f4f8f', '#3b7bd0'], ['#2c6b35', '#55a35c'], ['#9a9a9a', '#e0e0e0']],
     build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.033, 0.033, 0.115, 8), a, b), 0.008, s)),
   },
   {
-    id: 'bottle', name: 'Plastic bottle', volume: 2, weight: 5, mat: 'glass',
+    id: 'bottle', name: 'Plastic bottle', cls: 'bottle', weight: 4, mat: 'glass',
     variants: [['#7fa9bf', '#bcd9e6'], ['#6f9a7b', '#b3d4bc']],
     build: ([a, b]) => lay(merge([
-      part(new THREE.CylinderGeometry(0.036, 0.036, 0.16, 8).translate(0, 0, 0), a, b),
+      part(new THREE.CylinderGeometry(0.036, 0.036, 0.16, 8), a, b),
       part(new THREE.CylinderGeometry(0.014, 0.036, 0.05, 8).translate(0, 0.105, 0), a, b),
       part(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8).translate(0, 0.14, 0), '#1d4f9e', '#2f6ed0'),
     ])),
   },
   {
-    id: 'crisps', name: 'Crisp packet', volume: 1, weight: 5, mat: 'glossy',
-    variants: [['#b8891a', '#f2c230'], ['#8f1f2a', '#d84a4a'], ['#3b2d7a', '#6a55c4'], ['#1f6a8a', '#44a8cf']],
-    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.16, 0.014, 0.12, 3, 1, 2), a, b), 0.018, s),
-  },
-  {
-    id: 'bag', name: 'Plastic bag', volume: 2, weight: 3, mat: 'plastic',
-    variants: [['#c9c6bd', '#f2f0ea'], ['#3f6fa8', '#78a3d6']],
-    build: ([a, b], s) => jitter(part(new THREE.IcosahedronGeometry(0.12, 0).scale(1.3, 0.35, 1), a, b), 0.05, s),
-  },
-  {
-    id: 'cup', name: 'Takeaway cup', volume: 1, weight: 3, mat: 'plastic',
-    variants: [['#cfc8b8', '#f4efe4'], ['#7a5a3a', '#a57b4f']],
-    build: ([a, b]) => lay(merge([
-      part(new THREE.CylinderGeometry(0.045, 0.032, 0.11, 8), a, b),
-      part(new THREE.CylinderGeometry(0.047, 0.047, 0.012, 8).translate(0, 0.06, 0), '#1c1c1c', '#3a3a3a'),
-    ])),
-  },
-  {
-    id: 'glass', name: 'Glass bottle', volume: 2, weight: 2, mat: 'glass',
+    id: 'glass', name: 'Glass bottle', cls: 'bottle', weight: 2, mat: 'glass',
     variants: [['#1e4a24', '#3f7a3c'], ['#4a2a12', '#7a4a20']],
     build: ([a, b]) => lay(merge([
       part(new THREE.CylinderGeometry(0.037, 0.037, 0.17, 8), a, b),
@@ -76,24 +131,28 @@ export const TRASH_TYPES = [
       part(new THREE.CylinderGeometry(0.014, 0.014, 0.05, 8).translate(0, 0.17, 0), a, b),
     ])),
   },
+  // ---- large plastic (8)
   {
-    id: 'foam', name: 'Polystyrene box', volume: 2, weight: 2, mat: 'soft',
+    id: 'cup', name: 'Takeaway cup', cls: 'large', weight: 2, mat: 'plastic',
+    variants: [['#cfc8b8', '#f4efe4'], ['#7a5a3a', '#a57b4f']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.045, 0.032, 0.11, 8), a, b),
+      part(new THREE.CylinderGeometry(0.047, 0.047, 0.012, 8).translate(0, 0.06, 0), '#1c1c1c', '#3a3a3a'),
+    ])),
+  },
+  {
+    id: 'foam', name: 'Polystyrene box', cls: 'large', weight: 2, mat: 'soft',
     variants: [['#d9d6cc', '#faf8f2']],
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.2, 0.07, 0.15), a, b), 0.012, s),
   },
   {
-    id: 'cottonbud', name: 'Cotton bud sticks', volume: 1, weight: 2, mat: 'plastic',
-    variants: [['#4f8fcf', '#d8e8f5'], ['#e0e0e0', '#ffffff']],
-    build: ([a, b]) => merge([0, 1, 2].map((i) =>
-      part(lay(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 4)).translate(0, 0, i * 0.012 - 0.012).rotateY(i * 0.4), a, b))),
-  },
-  {
-    id: 'flipflop', name: 'Flip-flop', volume: 1, weight: 1, mat: 'plastic',
+    id: 'flipflop', name: 'Flip-flop', cls: 'large', weight: 1, mat: 'plastic',
     variants: [['#a02a5a', '#e04f8a'], ['#1f6a6a', '#3fb0a8']],
     build: ([a, b], s) => jitter(part(new THREE.CylinderGeometry(0.05, 0.045, 0.02, 7).scale(1, 1, 2.3), a, b), 0.006, s),
   },
+  // ---- bulky
   {
-    id: 'cone', name: 'Traffic cone', volume: 5, weight: 0.35, mat: 'plastic',
+    id: 'cone', name: 'Traffic cone', cls: 'bulky', weight: 0.3, mat: 'plastic',
     variants: [['#c2410c', '#f97316']],
     build: ([a, b]) => lay(merge([
       part(new THREE.ConeGeometry(0.15, 0.48, 8).translate(0, 0.24, 0), a, b),
@@ -102,11 +161,12 @@ export const TRASH_TYPES = [
     ])),
   },
   {
-    id: 'tyre', name: 'Old tyre', volume: 8, weight: 0.2, mat: 'soft',
+    id: 'tyre', name: 'Old tyre', cls: 'huge', weight: 0.15, mat: 'soft',
     variants: [['#141414', '#2e2e2e']],
     build: ([a, b], s) => jitter(part(new THREE.TorusGeometry(0.26, 0.09, 6, 12).rotateX(Math.PI / 2), a, b, 0.4), 0.015, s),
   },
 ];
+export const TRASH_TYPES = TRASH_DEFS.map((t) => ({ ...t, volume: TRASH_CLASSES[t.cls].volume, classLabel: TRASH_CLASSES[t.cls].label }));
 
 // ------------------------------------------------------------------ FINDS
 // Eras, from most to least common on the foreshore.

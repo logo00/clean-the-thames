@@ -8,7 +8,7 @@ import { toWorld, bankAt } from './river.js';
 
 const PER_METRE = 0.95; // trash pieces per metre of bank
 
-export function createTrashField(scene, { isBlocked = () => false } = {}) {
+export function createTrashField(scene, { isBlocked = () => false, level = () => 0 } = {}) {
   const group = new THREE.Group();
   scene.add(group);
   const items = [];
@@ -22,6 +22,7 @@ export function createTrashField(scene, { isBlocked = () => false } = {}) {
 
   function place(mesh, s, w, side) {
     const h = groundHeight(s, w, side);
+    mesh.userData.ground = h;
     toWorld(s, side * (bankAt(s, side) - w), xz);
     const box = mesh.geometry.boundingBox;
     const sy = mesh.scale.y;
@@ -38,11 +39,11 @@ export function createTrashField(scene, { isBlocked = () => false } = {}) {
       if (zone < 0.4) w = 0.9 + rand() * rand() * 2.6;
       else if (zone < 0.75) w = wrackLineW(s, c.side) + (rand() + rand() - 1) * 1.2;
       else {
-        w = 1.2 + rand() * 30;
+        w = 1.2 + rand() * 58;
         if (rand() < mudAt(s, w, c.side) * 0.8) continue;
       }
       if (w < 0.8) continue;
-      if (groundHeight(s, w, c.side) < 0.12) continue; // under water
+      if (groundHeight(s, w, c.side) < level() + 0.12) continue; // under water
       if (isBlocked(s, w, c.side, 0.6)) continue;
       if (awayFrom) {
         toWorld(s, c.side * (bankAt(s, c.side) - w), xz);
@@ -55,7 +56,7 @@ export function createTrashField(scene, { isBlocked = () => false } = {}) {
 
   function addItem(item, s, w, side, key) {
     place(item.mesh, s, w, side);
-    Object.assign(item, { id: nextId++, s, w, side, key, x: item.mesh.position.x, z: item.mesh.position.z });
+    Object.assign(item, { id: nextId++, s, w, side, key, h: item.mesh.userData.ground, x: item.mesh.position.x, z: item.mesh.position.z });
     items.push(item);
     return item;
   }
@@ -99,6 +100,7 @@ export function createTrashField(scene, { isBlocked = () => false } = {}) {
   }
 
   let respawnTimer = 0;
+  let washTimer = 0;
   return {
     items,
     spawnFind,
@@ -126,11 +128,20 @@ export function createTrashField(scene, { isBlocked = () => false } = {}) {
         const counts = new Map();
         for (const it of items) if (it.kind === 'trash') counts.set(it.key, (counts.get(it.key) || 0) + 1);
         for (const [key, c] of chunks) {
-          if ((counts.get(key) || 0) < c.target) {
+          // more beach showing at low tide means more to find
+          const exposure = 1 + Math.max(0, 0.3 - level()) * 0.35;
+          if ((counts.get(key) || 0) < c.target * exposure) {
             const spot = randomSpot(c, playerPos, 45);
             if (spot) { spawnTrash(c, key, spot); break; }
           }
         }
+      }
+      // the rising tide carries off anything it covers
+      washTimer -= dt;
+      if (washTimer <= 0) {
+        washTimer = 0.5;
+        const lvl = level();
+        for (let i = items.length - 1; i >= 0; i--) if (items[i].h < lvl - 0.08) remove(items[i]);
       }
       for (const it of items) {
         if (it.glint) {

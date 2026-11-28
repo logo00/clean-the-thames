@@ -12,8 +12,8 @@ import { buildRelics } from './relics.js';
 import { buildBridge } from './bridges.js';
 
 const CHUNK = 80;          // metres of river per chunk
-const LOAD_R = 520;        // build chunks within this distance (along the river) of the player
-const SCATTER_R = 170;     // debris only near the player
+let LOAD_R = 520;          // build chunks within this distance (along the river) of the player
+let SCATTER_R = 170;       // debris only near the player
 const TRASH_R = 230;
 const SIDES = [1, -1];     // north, south
 
@@ -58,14 +58,16 @@ function orient(g, wantUp = true, outward = null) {
   return g;
 }
 
-export function createWorld(scene, { waterMaterial, trash }) {
+export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
+  if (quality.loadR) LOAD_R = quality.loadR;
+  if (quality.scatterR) SCATTER_R = quality.scatterR;
   const mats = {
     ground: surfaceMaterial(makeGrainTexture()),
     stone: surfaceMaterial(makeStoneBlockTexture()),
     paving: surfaceMaterial(makePavingTexture()),
     wood: surfaceMaterial(makeWoodTexture()),
   };
-  const scatterKit = createScatterKit();
+  const scatterKit = createScatterKit({ density: quality.scatterDensity ?? 1 });
   const chunks = new Map();
   const stairsActive = [];
   const blockers = [];
@@ -166,8 +168,8 @@ export function createWorld(scene, { waterMaterial, trash }) {
     // rows across: dense near each bank, sparse in mid-river
     // fine spacing across the whole band where the water's edge can fall (wide beaches reach ~50 m)
     const near = [-1.5, 0];
-    for (let w = 1.5; w <= 54; w += 1.5) near.push(w);
-    near.push(62, 72);
+    for (let w = 1.5; w <= 76; w += 1.5) near.push(w);
+    near.push(84, 94);
     const mid = 6;
     const rows = near.length * 2 + mid;
     const pos = new Float32Array(cols * rows * 3);
