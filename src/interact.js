@@ -90,7 +90,7 @@ export function createTargeting({ camera, canvas, field, isTouch, onPick }) {
         ring.position.set(current.x, current.mesh.position.y + 0.02, current.z);
         const s = 1 + Math.sin(time * 6) * 0.08;
         ring.scale.set(s, 1, s);
-        ring.material.color.set(current.kind === 'find' ? '#ffd24a' : d <= REACH ? '#9df58a' : '#ffffff');
+        ring.material.color.set(current.kind === 'find' ? '#ffd24a' : current.kind === 'curio' ? '#8fd0ff' : d <= REACH ? '#9df58a' : '#ffffff');
       } else {
         ring.visible = false;
       }

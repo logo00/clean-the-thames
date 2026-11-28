@@ -192,6 +192,21 @@ export function letteredTexture(text, base, ink) {
   });
 }
 
+/** Zebra mussel: zig-zag dark and cream stripes. */
+export function zebraTexture() {
+  return tex(64, (ctx, s) => {
+    ctx.fillStyle = '#d8ccaa';
+    ctx.fillRect(0, 0, s, s);
+    ctx.strokeStyle = '#3a2e22';
+    ctx.lineWidth = 4;
+    for (let y = -s; y < s * 2; y += 12) {
+      ctx.beginPath();
+      for (let x = 0; x <= s; x += 8) ctx.lineTo(x, y + ((x / 8) % 2 ? 5 : -5) + x * 0.3);
+      ctx.stroke();
+    }
+  });
+}
+
 /** Treacle glaze with the darker pierced holes of a pepper-pot top. */
 export function pepperTexture() {
   return tex(64, (ctx, s) => {

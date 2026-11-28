@@ -54,7 +54,7 @@ export function regionBias(s, side, landmarks) {
 }
 
 function blank() {
-  return { totalTrash: 0, bag: [], found: {}, emptied: 0, position: null, look: null };
+  return { totalTrash: 0, bag: [], found: {}, spotted: {}, emptied: 0, position: null, look: null };
 }
 
 export function loadProgress() {

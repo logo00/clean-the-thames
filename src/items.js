@@ -7,7 +7,8 @@ import { mulberry32 } from './noise.js';
 
 /** Make one coloured part: world UVs + bottom→top gradient. */
 function part(geo, bottom, top, uv = 0.15) {
-  boxUV(geo, uv);
+  if (uv === 'native') geo.computeVertexNormals(); // keep the shape's own UVs (wrap-around labels)
+  else boxUV(geo, uv);
   verticalGradient(geo, bottom, top, 0.05);
   return geo;
 }
@@ -234,6 +235,60 @@ const TRASH_DEFS = [
       part(new THREE.BoxGeometry(0.17, 0.045, 0.08).translate(-0.035, 0.04, 0), a, b),
       part(new THREE.BoxGeometry(0.08, 0.025, 0.075).rotateZ(0.25).translate(0.1, 0.03, 0), a, b),
     ]), 0.012, s),
+  },
+  // ---- branded litter (parody brands); labels wrap around using the shapes' own UVs
+  {
+    id: 'koola-can', name: 'Koola-Kola can', cls: 'can', weight: 2.2, mat: 'brand_koolaCan',
+    variants: [['#bdbdbd', '#ffffff']],
+    build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.033, 0.033, 0.115, 12), a, b, 'native'), 0.006, s)),
+  },
+  {
+    id: 'popsi-can', name: 'Popsi can', cls: 'can', weight: 1.6, mat: 'brand_popsiCan',
+    variants: [['#bdbdbd', '#ffffff']],
+    build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.033, 0.033, 0.115, 12), a, b, 'native'), 0.006, s)),
+  },
+  {
+    id: 'koola-bottle', name: 'Koola-Kola bottle', cls: 'bottle', weight: 1.4, mat: 'brand_koolaBottle',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.036, 0.036, 0.16, 12), a, b, 'native'),
+      part(new THREE.CylinderGeometry(0.014, 0.036, 0.05, 12).translate(0, 0.105, 0), a, b, 'native'),
+      part(new THREE.CylinderGeometry(0.016, 0.016, 0.02, 8).translate(0, 0.14, 0), '#9a1010', '#d02020', 'native'),
+    ])),
+  },
+  {
+    id: 'luckyade', name: 'Lucky-Ade bottle', cls: 'bottle', weight: 1.2, mat: 'brand_luckyade',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.034, 0.038, 0.15, 12), a, b, 'native'),
+      part(new THREE.CylinderGeometry(0.015, 0.034, 0.045, 12).translate(0, 0.097, 0), a, b, 'native'),
+      part(new THREE.CylinderGeometry(0.017, 0.017, 0.022, 8).translate(0, 0.13, 0), '#1b3f8f', '#2f5fc0', 'native'),
+    ])),
+  },
+  {
+    id: 'costly-cup', name: 'Costly Coffee cup', cls: 'large', weight: 1.2, mat: 'brand_costly',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b]) => lay(part(new THREE.CylinderGeometry(0.045, 0.032, 0.11, 12), a, b, 'native')),
+  },
+  {
+    id: 'starbrew-cup', name: 'Starbrew cup', cls: 'large', weight: 1.2, mat: 'brand_starbrew',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b]) => lay(part(new THREE.CylinderGeometry(0.045, 0.032, 0.11, 12), a, b, 'native')),
+  },
+  {
+    id: 'mcdougalls-cup', name: "McDougall's drinks cup", cls: 'large', weight: 1.2, mat: 'brand_mcdougalls',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.048, 0.035, 0.14, 12), a, b, 'native'), 0.005, s)),
+  },
+  {
+    id: 'dairymoo', name: "Kadbury's Dairy Moo wrapper", cls: 'paper', weight: 1.6, mat: 'brand_dairymoo',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.15, 0.006, 0.056, 3, 1, 1), a, b, 'native'), 0.006, s),
+  },
+  {
+    id: 'marz', name: 'Marz Bar wrapper', cls: 'paper', weight: 1.4, mat: 'brand_marz',
+    variants: [['#cfcfcf', '#ffffff']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.12, 0.006, 0.045, 3, 1, 1), a, b, 'native'), 0.005, s),
   },
   // ---- bulky
   {
@@ -531,6 +586,47 @@ export const FINDS = [
     text: 'The handle of a large storage jar that carried olive oil, wine or fish sauce from the Mediterranean to Londinium.',
     mat: 'pottery', build: () => part(new THREE.TorusGeometry(0.04, 0.011, 5, 8, Math.PI * 0.9).rotateX(-Math.PI / 2), '#a9805a', '#d8b88a') },
 ];
+
+// ------------------------------------------------------------------ CURIOSITIES
+// Interesting things you can stop and look at, but leave where they lie.
+// weight = how often they turn up; low = how strongly they prefer the lower, wetter foreshore.
+export const CURIOS = [
+  { id: 'zebra-mussel', name: 'Zebra mussel', weight: 3, low: 0.8, mat: 'zebra',
+    why: 'Leave it: moving invasive mussels around helps them spread.',
+    text: 'An invasive freshwater mussel from the Black and Caspian Sea region, carried to Britain in ships’ ballast in the 1800s. Zebra mussels smother native mussels and clog pipes and water intakes.',
+    build: () => merge([0, 1, 2].map((i) => part(new THREE.IcosahedronGeometry(0.012, 0).scale(1.6, 0.6, 1).rotateY(i * 0.9).translate(i * 0.012 - 0.012, 0.004, (i % 2) * 0.01), '#ffffff', '#ffffff', 0.03))) },
+  { id: 'periwinkle', name: 'Periwinkle shell', weight: 3, low: 0.6, mat: 'grain',
+    why: 'Leave it: empty shells make homes for hermit crabs further down the estuary, and the beach needs them more than your pocket does.',
+    text: 'The spiral shell of a common periwinkle, a small sea snail of the saltier estuary. Victorian Londoners bought winkles by the pint and winkled them out with a pin.',
+    build: () => jitter(merge([
+      part(new THREE.ConeGeometry(0.012, 0.016, 7, 2).translate(0, 0.012, 0), '#2e2a26', '#5a5048'),
+      part(new THREE.IcosahedronGeometry(0.012, 1).scale(1, 0.85, 1), '#3a342e', '#6a5e52'),
+    ]), 0.0015, 61) },
+  { id: 'oyster-shell', name: 'Oyster shell', weight: 2.5, low: 0.4, mat: 'grain',
+    why: 'Leave it: there are thousands of them, and they’re part of the foreshore’s story.',
+    text: 'Oysters were cheap street food in Victorian London, sold from barrows by the dozen. Their shells were tipped into the river in vast numbers, and some of these are centuries old.',
+    build: () => jitter(part(new THREE.CylinderGeometry(0.04, 0.034, 0.012, 9).scale(1, 1, 1.35), '#8a8578', '#d8d2c2', 0.06), 0.006, 63) },
+  { id: 'bladder-wrack', name: 'Bladder wrack', weight: 2, low: 0.9, mat: 'glossy',
+    why: 'Leave it: seaweed shelters tiny creatures at low tide and feeds the foreshore as it breaks down.',
+    text: 'A brown seaweed with paired air bladders that float its fronds towards the light when the tide is in. It reaches the Thames on the brackish water pushing up from the estuary.',
+    build: () => {
+      const parts = [];
+      for (const [x, z, a] of [[0, 0, 0], [0.04, 0.01, 0.5], [0.07, -0.02, -0.4], [0.035, 0.035, 1.2]]) {
+        parts.push(part(new THREE.BoxGeometry(0.06, 0.004, 0.012).rotateY(a).translate(x, 0.002, z), '#4a4a1e', '#7a6a2a'));
+        for (const k of [-1, 1]) parts.push(part(new THREE.IcosahedronGeometry(0.006, 0).translate(x + Math.cos(a) * 0.01, 0.005, z - Math.sin(a) * 0.01 + k * 0.006), '#5a5a24', '#8a7a34'));
+      }
+      return merge(parts);
+    } },
+  { id: 'swan-feather', name: 'Swan feather', weight: 1.2, low: 0.1, mat: 'soft',
+    why: 'Leave it: wild bird feathers are best not handled, as bird flu can linger on them.',
+    text: 'A long white flight feather from a mute swan. Unmarked mute swans on open water belong to the Crown, and every July the Swan Upping counts and checks them on the Thames.',
+    build: () => merge([
+      part(new THREE.CylinderGeometry(0.0015, 0.002, 0.2, 4).rotateZ(Math.PI / 2).translate(0, 0.003, 0), '#d8d2c2', '#efe9da'),
+      part(new THREE.BoxGeometry(0.16, 0.002, 0.03).translate(0.015, 0.003, 0.012), '#e8e6e0', '#ffffff'),
+      part(new THREE.BoxGeometry(0.14, 0.002, 0.012).translate(0.02, 0.003, -0.008), '#e8e6e0', '#ffffff'),
+    ]) },
+];
+export const CURIO_BY_ID = Object.fromEntries(CURIOS.map((c) => [c.id, c]));
 
 export const FIND_BY_ID = Object.fromEntries(FINDS.map((f) => [f.id, f]));
 export const TRASH_BY_ID = Object.fromEntries(TRASH_TYPES.map((t) => [t.id, t]));

@@ -283,6 +283,7 @@ body.touch .keys-hint { display: none; }
 #target-label b { display: block; font-size: 13px; }
 #target-label span { display: block; font-size: 11px; opacity: 0.75; }
 #target-label.find b { color: #ffd24a; }
+#target-label.curio b { color: #8fd0ff; }
 #target-label.toobig span { color: #ff9a80; opacity: 1; }
 
 /* ---------- Title screen ---------- */
@@ -344,3 +345,6 @@ body { -webkit-touch-callout: none; }
   .chooser { margin-top: 6px; padding: 6px; }
   #look-preview { width: 80px; height: 110px; }
 }
+
+/* find card sits above the cabinet when opened from it */
+#find-card { z-index: 12; }

@@ -2,7 +2,7 @@
 // from the player) and revealed finds (glinting, waiting to be picked up).
 import * as THREE from 'three';
 import { mulberry32 } from './noise.js';
-import { randomTrash, trashMesh, findMesh } from './items.js';
+import { randomTrash, trashMesh, findMesh, CURIOS } from './items.js';
 import { groundHeight, wrackLineW, mudAt } from './terrain.js';
 import { toWorld, bankAt } from './river.js';
 
@@ -10,6 +10,7 @@ const PER_METRE = 0.95; // trash pieces per metre of bank
 // Small things (light litter, plastic bits, cans) only show up once you're close to them.
 export const SMALL_SEEN_AT = 5;
 const SMALL = new Set(['paper', 'bit', 'can', 'object']);
+const CURIOS_PER_METRE = 0.09; // curiosities: looked at, never collected
 
 export function createTrashField(scene, { isBlocked = () => false, level = () => 0 } = {}) {
   const group = new THREE.Group();
@@ -59,7 +60,7 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
 
   function addItem(item, s, w, side, key) {
     place(item.mesh, s, w, side);
-    Object.assign(item, { id: nextId++, s, w, side, key, h: item.mesh.userData.ground, x: item.mesh.position.x, z: item.mesh.position.z });
+    Object.assign(item, { id: nextId++, s, w, side, key, h: item.mesh.userData.ground, x: item.mesh.position.x, z: item.mesh.position.z, baseScale: item.mesh.scale.x });
     items.push(item);
     return item;
   }
@@ -84,6 +85,26 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
     item.baseY = glint.position.y;
     group.add(mesh, glint);
     return item;
+  }
+
+  /** A curiosity (shell, seaweed, feather): it stays put; the player can only look at it. */
+  function spawnCurio(c, key) {
+    const total = CURIOS.reduce((t, k) => t + k.weight, 0);
+    let pick = rand() * total, def = CURIOS[0];
+    for (const k of CURIOS) { pick -= k.weight; if (pick <= 0) { def = k; break; } }
+    for (let tries = 0; tries < 12; tries++) {
+      const s = c.s0 + rand() * (c.s1 - c.s0);
+      // shells and weed sit lower down the beach; feathers anywhere
+      const w = 2 + Math.pow(rand(), 1 - def.low * 0.7) * 50;
+      if (isBlocked(s, w, c.side, 0.4)) continue;
+      const mesh = findMesh(def);
+      mesh.rotation.y = rand() * Math.PI * 2;
+      const item = addItem({ kind: 'curio', curio: def, mesh, small: true }, s, w, c.side, key);
+      mesh.visible = false;
+      group.add(mesh);
+      return item;
+    }
+    return null;
   }
 
   function remove(item) {
@@ -119,6 +140,8 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
         const spot = randomSpot(c);
         if (spot) spawnTrash(c, key, spot);
       }
+      const nCurio = Math.round((s1 - s0) * CURIOS_PER_METRE);
+      for (let i = 0; i < nCurio; i++) spawnCurio(c, key);
     },
     /** Forget a stretch that has been unloaded. */
     removeChunk(key) {
@@ -146,7 +169,7 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
       if (washTimer <= 0) {
         washTimer = 0.5;
         const lvl = level();
-        for (let i = items.length - 1; i >= 0; i--) if (items[i].h < lvl - 0.08) remove(items[i]);
+        for (let i = items.length - 1; i >= 0; i--) if (items[i].kind !== 'curio' && items[i].h < lvl - 0.08) remove(items[i]);
       }
       for (const it of items) {
         if (it.small) {
@@ -154,7 +177,7 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
           const d = Math.hypot(it.x - playerPos.x, it.z - playerPos.z);
           const k = Math.max(0, Math.min(1, (SMALL_SEEN_AT + 0.25 - d) / 0.5));
           it.mesh.visible = k > 0;
-          it.mesh.scale.setScalar(Math.max(0.001, k));
+          it.mesh.scale.setScalar(Math.max(0.001, k) * it.baseScale);
         }
         if (it.glint) {
           it.glint.rotation.y = time * 2.5;

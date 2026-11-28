@@ -275,6 +275,17 @@ function collect(item) {
   refreshStats();
 }
 
+/** Look at a curiosity: an info card, a note in the cabinet, and it stays where it is. */
+function inspect(item) {
+  const c = item.curio;
+  progress.spotted = progress.spotted || {};
+  const rec = progress.spotted[c.id] || { count: 0, first: Date.now() };
+  rec.count += 1;
+  progress.spotted[c.id] = rec;
+  saveProgress(progress);
+  ui.showCurio(c, rec.count === 1);
+}
+
 function emptyBagIfAtBin(time) {
   if (!progress.bag.length) return;
   const { stairs, dist } = world.nearestBin(state.x, state.z);
@@ -412,7 +423,8 @@ function tick() {
       if (d <= REACH * 0.8) {
         turnTowards(dx, dz, 1);
         state.goal = null;
-        if (bagHasRoomFor(g)) state.pick = { item: g, t: 0, done: false };
+        if (g.kind === 'curio') inspect(g);
+        else if (bagHasRoomFor(g)) state.pick = { item: g, t: 0, done: false };
         else warnBagFull(time);
       } else {
         wantSpeed = 3.2;
@@ -526,6 +538,10 @@ function updateTargetLabel() {
     tLabel.className = 'find';
     tName.textContent = 'Something glinting…';
     tKind.textContent = 'pick it up to find out';
+  } else if (t.kind === 'curio') {
+    tLabel.className = 'curio';
+    tName.textContent = t.curio.name;
+    tKind.textContent = 'leave it be · look closer';
   } else {
     const room = BAG_CAPACITY - bagFill(progress, volumeOf);
     const fits = t.type.volume <= room;

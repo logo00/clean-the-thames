@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { surfaceMaterial } from './geometry.js';
 import { makeSoftTexture, makeGrainTexture, makeWoodTexture, makeClothTexture, makePatternTexture } from './textures.js';
 import * as F from './finds-textures.js';
+import { BRAND_LABELS } from './brands.js';
 
 let cache = null;
 
@@ -34,6 +35,15 @@ export function sharedMaterials() {
     atlas: surfaceMaterial(F.letteredTexture('ATLAS', '#8a4a22', '#d8b48a'), { roughness: 0.35, side: THREE.DoubleSide }),
     pepper: surfaceMaterial(F.pepperTexture(), { roughness: 0.3 }),
     seaglass: surfaceMaterial(soft, { roughness: 0.85, transparent: true, opacity: 0.88 }),
+    zebra: surfaceMaterial(F.zebraTexture(), { roughness: 0.6, side: THREE.DoubleSide }),
   };
+  // branded litter: one material per parody label
+  for (const [k, make] of Object.entries(BRAND_LABELS)) {
+    const metal = k.endsWith('Can');
+    const bottle = k === 'koolaBottle' || k === 'luckyade';
+    cache[`brand_${k}`] = surfaceMaterial(make(), metal
+      ? { roughness: 0.4, metalness: 0.45 }
+      : bottle ? { roughness: 0.2, transparent: true, opacity: 0.9 } : { roughness: 0.5, side: THREE.DoubleSide });
+  }
   return cache;
 }
