@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <title>Clean the Thames</title>
+    <link rel="stylesheet" href="/src/style.css" />
+  </head>
+  <body>
+    <canvas id="game"></canvas>
+
+    <div id="hud">
+      <div class="hud-title">Clean the Thames</div>
+      <div class="bag-row">
+        <span class="label">Bag</span>
+        <div class="bar"><div id="bag-fill"></div></div>
+        <span id="bag-text">0 / 30</span>
+      </div>
+      <div class="stats"><b id="trash-total">0</b> pieces collected · <b id="finds-count">0</b> finds</div>
+      <div class="hud-sub">
+        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · I: cabinet</span>
+        <span class="touch-hint">Stick to walk · tap trash or press Pick up · drag to look</span>
+      </div>
+    </div>
+
+    <button id="btn-cabinet" class="ui-btn" type="button">Finds cabinet</button>
+    <button id="btn-pickup" class="ui-btn" type="button" disabled>Pick up</button>
+
+    <div id="toasts" aria-live="polite"></div>
+
+    <div id="find-card" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="panel find-panel">
+        <div class="find-tier" id="fc-tier"></div>
+        <img id="fc-img" alt="" />
+        <h2 id="fc-name"></h2>
+        <div class="find-era" id="fc-era"></div>
+        <p id="fc-text"></p>
+        <button class="ui-btn primary" id="fc-close" type="button">Add to cabinet</button>
+      </div>
+    </div>
+
+    <div id="cabinet" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="panel cabinet-panel">
+        <div class="cabinet-head">
+          <h2>Finds cabinet</h2>
+          <button class="ui-btn" id="cab-close" type="button">Close</button>
+        </div>
+        <div id="cab-body"></div>
+        <div class="cab-detail" id="cab-detail"></div>
+      </div>
+    </div>
+
+    <div id="stick" aria-hidden="true">
+      <div id="stick-knob"></div>
+    </div>
+
+    <script type="module" src="/src/main.js"></script>
+  </body>
+</html>
