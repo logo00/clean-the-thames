@@ -16,17 +16,19 @@ export function findChance(totalTrash) {
  * Pick which find. Rarer tiers become more likely as you collect more.
  * `regionBias` lets milestone 3 favour Roman finds near London Bridge, etc.
  */
-export function rollFind(totalTrash, rand = Math.random, regionBias = {}) {
+export function rollFind(totalTrash, rand = Math.random, regionBias = {}, depth = 0) {
   const luck = Math.log1p(totalTrash);
+  // scraping (depth 1) and digging (depth 2) reach older layers
+  const older = [1, 2.2, 4.5][depth] ?? 1;
   // Older = rarer, and anything from before the mid-1800s is genuinely rare.
   // Each find carries its era's weight (times its own `w`, default 1).
   const tierWeight = {
     modern: 1,
     everyday: 1,
-    georgian: 0.035 + 0.01 * luck,
-    elizabethan: (0.004 + 0.005 * luck) * (regionBias.elizabethan ?? 1),
-    medieval: (0.0025 + 0.0035 * luck) * (regionBias.medieval ?? 1),
-    roman: (0.001 + 0.002 * luck) * (regionBias.roman ?? 1),
+    georgian: (0.035 + 0.01 * luck) * Math.sqrt(older),
+    elizabethan: (0.004 + 0.005 * luck) * (regionBias.elizabethan ?? 1) * older,
+    medieval: (0.0025 + 0.0035 * luck) * (regionBias.medieval ?? 1) * older,
+    roman: (0.001 + 0.002 * luck) * (regionBias.roman ?? 1) * older,
   };
   const weighted = FINDS.map((f) => [f, tierWeight[f.tier] * (f.w ?? 1)]);
   const total = weighted.reduce((s, [, w]) => s + w, 0);
@@ -53,8 +55,35 @@ export function regionBias(s, side, landmarks) {
   };
 }
 
+// ------------------------------------------------------------ reputation and permits
+// Modelled loosely on the Port of London Authority's foreshore permits: anyone can help clean up,
+// a Standard Permit allows searching and scraping the surface, and an experienced mudlark's permit
+// allows digging deeper. Here, reputation earned by cleaning and reporting finds unlocks them.
+export const PERMITS = [
+  { name: 'Clean-up volunteer', rep: 0, can: 'Pick up litter and keep an eye out for anything glinting.' },
+  { name: 'Standard Permit', rep: 60, can: 'Search the foreshore and scrape the surface, up to a few centimetres.' },
+  { name: 'Mudlark Permit', rep: 300, can: 'Dig deeper into the foreshore, where older finds lie. Backfill every hole.' },
+];
+export function permitFor(rep) {
+  let p = 0;
+  PERMITS.forEach((x, i) => { if (rep >= x.rep) p = i; });
+  return p;
+}
+
+/** Finds over 300 years old are reported to the Finds Liaison Officer. */
+export const MUST_REPORT = new Set(['elizabethan', 'medieval', 'roman']);
+export const REPORT_REP = { georgian: 4, elizabethan: 12, medieval: 18, roman: 30 };
+
+/** Condition of a find as it comes out of the mud. */
+export const CONDITIONS = ['Fragment', 'Worn', 'Good', 'Excellent'];
+export function rollCondition(rand = Math.random, depth = 0) {
+  // deeper, undisturbed ground keeps things in better shape
+  const r = rand() + depth * 0.08;
+  return r < 0.35 ? 0 : r < 0.72 ? 1 : r < 0.94 ? 2 : 3;
+}
+
 function blank() {
-  return { totalTrash: 0, bag: [], found: {}, spotted: {}, emptied: 0, position: null, look: null };
+  return { totalTrash: 0, bag: [], found: {}, spotted: {}, emptied: 0, position: null, look: null, rep: 0, permit: 0 };
 }
 
 export function loadProgress() {

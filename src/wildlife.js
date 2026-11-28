@@ -46,6 +46,36 @@ function gull() {
   return { root, body: g, wings };
 }
 
+/** Feral pigeon: blue-grey with an iridescent green and purple neck, two dark wing bars. Faces +z. */
+function pigeon() {
+  const g = new THREE.Group();
+  g.add(M([
+    P(new THREE.IcosahedronGeometry(0.11, 1).scale(0.8, 0.75, 1.25), '#5f6670', '#9aa2ac'),
+    P(new THREE.CylinderGeometry(0.045, 0.055, 0.06, 7).translate(0, 0.07, 0.08), '#3f7a5a', '#8a4f9a'),
+    P(new THREE.IcosahedronGeometry(0.05, 1).translate(0, 0.12, 0.12), '#6f7680', '#a9b0b8'),
+    P(new THREE.ConeGeometry(0.012, 0.035, 4).rotateX(Math.PI / 2).translate(0, 0.115, 0.18), '#2b2b2b', '#5a5a5a'),
+    P(new THREE.BoxGeometry(0.08, 0.02, 0.1).translate(0, -0.01, -0.16), '#3a3f46', '#5a6068'),
+    P(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 4).translate(-0.03, -0.11, 0), '#c45a6a', '#e07a8a'),
+    P(new THREE.CylinderGeometry(0.006, 0.006, 0.08, 4).translate(0.03, -0.11, 0), '#c45a6a', '#e07a8a'),
+  ]));
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.06, 0.04, 0);
+    pivot.add(M([
+      P(new THREE.BoxGeometry(0.26, 0.012, 0.12).translate(side * 0.13, 0, -0.01), '#7a828c', '#a9b0b8'),
+      P(new THREE.BoxGeometry(0.03, 0.013, 0.1).translate(side * 0.1, 0.001, -0.01), '#2b2e34', '#3a3e44'),
+    ]));
+    fold(pivot, side);
+    g.add(pivot);
+    wings.push(pivot);
+  }
+  g.position.y = 0.14;
+  const root = new THREE.Group();
+  root.add(g);
+  return { root, body: g, wings };
+}
+
 /** Grey heron: long legs, S-necked, dagger bill. Faces +z. */
 function heron() {
   const root = new THREE.Group();
@@ -116,6 +146,18 @@ export function createWildlife(scene, { level }) {
         list.push(c);
       }
     }
+    // pigeons pecking about near the wall and along the strandline
+    if (r() < 0.7) {
+      const sc = s0 + r() * 100;
+      const n = 3 + Math.floor(r() * 6);
+      for (let i = 0; i < n; i++) {
+        const c = pigeon();
+        c.kind = 'pigeon';
+        c.s = sc + (r() - 0.5) * 6; c.side = side; c.wAbs = 1.5 + r() * 6;
+        c.yaw = r() * Math.PI * 2; c.state = 'stand'; c.t = r() * 10;
+        list.push(c);
+      }
+    }
     if (r() < 0.35) {
       const c = heron();
       c.kind = 'heron'; c.s = s0 + r() * 100; c.side = side; c.wOff = 1.2; c.yaw = r() * Math.PI * 2; c.state = 'stand';
@@ -149,19 +191,26 @@ export function createWildlife(scene, { level }) {
           // (recomputed every couple of seconds, not every frame)
           c.edgeT = (c.edgeT ?? 0) - dt;
           if (c.edgeT <= 0 || c.edgeS !== c.s) { c.edge = shoreW(c.s, c.side); c.edgeS = c.s; c.edgeT = 2 + Math.random(); }
-          const wEdge = c.edge + c.wOff;
+          const wEdge = c.wAbs ?? c.edge + c.wOff;
           if (c.state !== 'fly') {
             const p = at(c.s, Math.max(1, wEdge), c.side);
             c.root.position.set(p.x, Math.max(p.y, level() - (c.kind === 'heron' ? 0.25 : 0)), p.z);
             c.home = c.home || { ...p };
           }
           const dist = Math.hypot(c.root.position.x - player.x, c.root.position.z - player.z);
-          if (c.kind === 'gull') {
+          if (c.kind === 'gull' || c.kind === 'pigeon') {
+            const pig = c.kind === 'pigeon';
             if (c.state === 'stand') {
               c.root.rotation.y = c.yaw;
               c.t += dt;
-              c.body.position.y = 0.22 + (Math.sin(c.t * 2) > 0.95 ? 0.02 : 0);
-              if (dist < 6) {
+              if (pig) {
+                // bob and peck at the ground, shuffling round now and then
+                const peck = Math.max(0, Math.sin(c.t * 3.1)) ** 6;
+                c.body.rotation.x = peck * 0.7;
+                c.body.position.y = 0.14 - peck * 0.03;
+                if (Math.sin(c.t * 0.7) > 0.995) c.yaw += 0.6;
+              } else c.body.position.y = 0.22 + (Math.sin(c.t * 2) > 0.95 ? 0.02 : 0);
+              if (dist < (pig ? 4 : 6)) {
                 c.state = 'fly'; c.fly = 0;
                 c.away = Math.atan2(c.root.position.x - player.x, c.root.position.z - player.z) + (Math.random() - 0.5);
                 spread(c.wings[0]); spread(c.wings[1]);
@@ -169,7 +218,8 @@ export function createWildlife(scene, { level }) {
             } else {
               // flap off, circle round, and land again further along the beach
               c.fly += dt;
-              const flap = Math.sin(time * 14 + c.t) * 0.9;
+              const flap = Math.sin(time * (pig ? 20 : 14) + c.t) * 0.9;
+              c.body.rotation.x = 0;
               c.wings[0].rotation.z = flap; c.wings[1].rotation.z = -flap;
               c.root.position.x += Math.sin(c.away) * 5 * dt;
               c.root.position.z += Math.cos(c.away) * 5 * dt;

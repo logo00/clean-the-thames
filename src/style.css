@@ -337,7 +337,7 @@ body { -webkit-touch-callout: none; }
 .swatches { display: flex; gap: 6px; flex-wrap: wrap; }
 .swatch { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(255, 255, 255, 0.25); cursor: pointer; padding: 0; }
 .swatch[aria-checked="true"] { border-color: #ffe680; box-shadow: 0 0 0 2px rgba(255, 230, 128, 0.35); }
-#look-body button { padding: 7px 12px; font-size: 13px; }
+#look-body button, #look-gloves button { padding: 7px 12px; font-size: 13px; }
 @media (max-width: 520px) {
   #look-preview { width: 90px; height: 130px; }
   .look-label { width: auto; }
@@ -353,3 +353,20 @@ body { -webkit-touch-callout: none; }
 
 #map-go { margin-top: 8px; width: 100%; }
 #map-go.hidden { display: none; }
+
+/* ---------- Reputation and digging ---------- */
+.rep-line { font-size: 11px; margin-top: 3px; color: #e8d69a; }
+#dig-buttons { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(150px, calc(env(safe-area-inset-bottom) + 150px)); display: none; flex-direction: column; gap: 8px; z-index: 3; }
+#dig-buttons .ui-btn { min-width: 84px; }
+body.permit-1 #dig-buttons { display: flex; }
+#btn-dig { display: none; }
+body.permit-2 #btn-dig { display: block; }
+body:not(.touch) #dig-buttons { bottom: 20px; flex-direction: row; }
+.permit-hint, .permit2-hint { display: none; }
+body.permit-1 .permit-hint { display: inline; }
+body.permit-2 .permit2-hint { display: inline; }
+@media (max-height: 500px) { #dig-buttons { bottom: 120px; } #dig-buttons .ui-btn { min-width: 70px; padding: 5px 8px; } }
+
+.cab-item { position: relative; }
+.recorded { position: absolute; top: 4px; right: 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #d8b45a; color: #1c1c1c; border-radius: 6px; padding: 1px 5px; }
+.cab-permit { font-size: 12px; color: #e8d69a; margin: 4px 0 2px; }

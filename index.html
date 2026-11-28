@@ -22,13 +22,14 @@
       </div>
       <div class="stats"><b id="trash-total">0</b> pieces collected · <b id="finds-count">0</b> finds</div>
       <div class="where" id="where"></div>
+      <div class="rep-line" id="rep-line"></div>
       <div class="tide-row">
         <span class="label">Tide</span>
         <div class="bar tide-bar"><div id="tide-fill"></div></div>
         <span id="tide-text"></span>
       </div>
       <div class="hud-sub">
-        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · 1–4: views · I: cabinet · M: map</span>
+        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · 1–4: views · I: cabinet · M: map<span class="permit-hint"> · X: scrape</span><span class="permit2-hint"> · G: dig</span></span>
         <span class="touch-hint">Stick to walk · tap trash or press Pick up · drag to look</span>
       </div>
     </div>
@@ -52,6 +53,7 @@
             <div class="look-row"><span class="look-label">Character</span><div class="seg" id="look-body" role="radiogroup" aria-label="Character"></div></div>
             <div class="look-row"><span class="look-label">Skin</span><div class="swatches" id="look-skin" role="radiogroup" aria-label="Skin tone"></div></div>
             <div class="look-row"><span class="look-label">Hair</span><div class="swatches" id="look-hair" role="radiogroup" aria-label="Hair colour"></div></div>
+            <div class="look-row"><span class="look-label">Gloves</span><div class="seg" id="look-gloves" role="radiogroup" aria-label="Gloves"></div></div>
           </div>
         </div>
         <ul class="howto">
@@ -84,6 +86,10 @@
       <div class="set-note">Map data © OpenStreetMap contributors</div>
     </div>
     <button id="btn-pickup" class="ui-btn" type="button" disabled>Pick up</button>
+    <div id="dig-buttons">
+      <button id="btn-scrape" class="ui-btn" type="button" title="Scrape the surface (X)">Scrape</button>
+      <button id="btn-dig" class="ui-btn" type="button" title="Dig (G)">Dig</button>
+    </div>
 
     <div id="target-label" class="hidden"><b id="tl-name"></b><span id="tl-kind"></span></div>
     <div id="toasts" aria-live="polite"></div>

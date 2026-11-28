@@ -34,6 +34,7 @@ export const TRASH_SCALE = 1.6;
 // 200 bits of paper or foil, 100 bits of plastic or tin cans, or 25 bottles or large plastic items.
 // Biodegradable things (paper, wood, food) are left for the river; tyres and bikes are too big to carry.
 export const TRASH_CLASSES = {
+  tiny: { label: 'Tiny bit', volume: 0 },
   paper: { label: 'Light litter', volume: 1 },
   bit: { label: 'Plastic bit', volume: 2 },
   can: { label: 'Tin can', volume: 2 },
@@ -47,7 +48,7 @@ export const TRASH_CLASSES = {
 const TRASH_DEFS = [
   // ---- paper & foil (1)
   {
-    id: 'wipe', name: 'Wet wipe', cls: 'paper', weight: 7, mat: 'cloth',
+    id: 'wipe', name: 'Wet wipe', cls: 'tiny', weight: 7, mat: 'cloth',
     variants: [['#bdb9ad', '#e8e5dc'], ['#a9a497', '#d6d1c4']],
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.2, 0.006, 0.17, 3, 1, 3), a, b), 0.025, s),
   },
@@ -57,7 +58,7 @@ const TRASH_DEFS = [
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.16, 0.014, 0.12, 3, 1, 2), a, b), 0.018, s),
   },
   {
-    id: 'foil', name: 'Scrap of foil', cls: 'paper', weight: 4, mat: 'metal',
+    id: 'foil', name: 'Scrap of foil', cls: 'tiny', weight: 4, mat: 'metal',
     variants: [['#8c8f93', '#e2e5e8']],
     build: ([a, b], s) => jitter(part(new THREE.IcosahedronGeometry(0.035, 0).scale(1.3, 0.6, 1), a, b), 0.012, s),
   },
@@ -71,7 +72,7 @@ const TRASH_DEFS = [
     ]), 0.004, s),
   },
   {
-    id: 'butt', name: 'Cigarette butt', cls: 'paper', weight: 4, mat: 'soft',
+    id: 'butt', name: 'Cigarette butt', cls: 'tiny', weight: 4, mat: 'soft',
     variants: [['#c2843a', '#e0b070']],
     build: ([a, b]) => lay(merge([
       part(new THREE.CylinderGeometry(0.005, 0.005, 0.02, 5), a, b),
@@ -96,7 +97,7 @@ const TRASH_DEFS = [
     build: ([a, b]) => part(new THREE.CylinderGeometry(0.016, 0.016, 0.012, 8), a, b),
   },
   {
-    id: 'cottonbud', name: 'Cotton bud sticks', cls: 'bit', weight: 3, mat: 'plastic',
+    id: 'cottonbud', name: 'Cotton bud sticks', cls: 'tiny', weight: 3, mat: 'plastic',
     variants: [['#4f8fcf', '#d8e8f5'], ['#e0e0e0', '#ffffff']],
     build: ([a, b]) => merge([0, 1, 2].map((i) =>
       part(lay(new THREE.CylinderGeometry(0.004, 0.004, 0.08, 4)).translate(0, 0, i * 0.012 - 0.012).rotateY(i * 0.4), a, b))),
@@ -318,7 +319,7 @@ const TRASH_DEFS = [
     ]),
   },
   {
-    id: 'nicpouch', name: 'Nicotine pouch', cls: 'paper', weight: 3, mat: 'cloth',
+    id: 'nicpouch', name: 'Nicotine pouch', cls: 'tiny', weight: 3, mat: 'cloth',
     variants: [['#d8d4c8', '#f6f4ee']],
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.03, 0.005, 0.018), a, b), 0.002, s),
   },
@@ -622,6 +623,42 @@ export const FINDS = [
       part(new THREE.TorusGeometry(0.018, 0.003, 4, 10, Math.PI), '#4a5f3a', '#9a8a4a'),
       part(lay(new THREE.CylinderGeometry(0.0015, 0.0015, 0.036, 4)), '#4a5f3a', '#7a7f4a'),
     ]).rotateX(-Math.PI / 2) },
+  { id: 'wine-seal', tier: 'georgian', name: 'Wine bottle seal', era: '1700s',
+    text: 'A blob of dark glass stamped with initials, once applied to the shoulder of a hand-blown wine bottle to show whose cellar it belonged to.',
+    mat: 'glass', build: () => merge([
+      part(new THREE.CylinderGeometry(0.018, 0.02, 0.006, 12), '#0f2a14', '#2a4a24'),
+      part(new THREE.TorusGeometry(0.014, 0.0015, 3, 12).rotateX(Math.PI / 2).translate(0, 0.0035, 0), '#1f3a1c', '#3a5a30'),
+    ]) },
+  { id: 'pewter-spoon', tier: 'georgian', name: 'Pewter spoon handle', era: '1700s',
+    text: 'The handle of a pewter spoon with a turned-up end. Pewter was the everyday tableware of Georgian taverns and households.',
+    mat: 'metal', build: () => lay(merge([
+      part(new THREE.BoxGeometry(0.008, 0.11, 0.003), '#6f7275', '#a9adb0'),
+      part(new THREE.BoxGeometry(0.016, 0.02, 0.003).translate(0, 0.06, 0), '#6f7275', '#a9adb0'),
+    ])) },
+  { id: 'jetton', tier: 'elizabethan', name: 'Nuremberg jetton', era: 'Late 1500s',
+    text: 'A brass reckoning counter from Nuremberg. Merchants slid jettons across a chequered cloth to do their sums, before written arithmetic took over.',
+    mat: 'metal', build: () => jitter(part(new THREE.CylinderGeometry(0.013, 0.013, 0.0015, 12), '#8a7a3a', '#d8c26a'), 0.0005, 71) },
+  { id: 'aglet', tier: 'elizabethan', name: 'Lace tag (aglet)', era: '1500s',
+    text: 'A tiny copper-alloy tube crimped onto the end of a lace. Tudor clothes were laced together, and the river is full of the tags that came off.',
+    mat: 'metal', build: () => lay(part(new THREE.CylinderGeometry(0.0018, 0.0012, 0.03, 5), '#7a6a3a', '#c9b25a')) },
+  { id: 'lead-token', tier: 'medieval', name: 'Lead token', era: '1300s–1500s',
+    text: 'A small cast lead disc with a simple cross. Tokens like this served as small change, tallies or passes when there were never enough coins to go round.',
+    mat: 'metal', build: () => jitter(part(new THREE.CylinderGeometry(0.012, 0.012, 0.003, 9), '#55585a', '#8a8d8f'), 0.0012, 73) },
+  { id: 'strap-end', tier: 'medieval', name: 'Strap end', era: '1300s',
+    text: 'A copper-alloy fitting from the end of a belt, stopping the leather from fraying, often decorated with lines or animal heads.',
+    mat: 'metal', build: () => merge([
+      part(new THREE.BoxGeometry(0.032, 0.004, 0.012), '#4a5f3a', '#9a8a4a'),
+      part(new THREE.CylinderGeometry(0.008, 0.008, 0.004, 8).translate(0.018, 0, 0), '#4a5f3a', '#9a8a4a'),
+    ]) },
+  { id: 'roman-nail', tier: 'roman', name: 'Roman iron nail', era: 'Roman Britain',
+    text: 'A square-sectioned iron nail, hand-forged. Roman builders used them by the thousand in Londinium’s timber quays and warehouses.',
+    mat: 'metal', build: () => jitter(lay(merge([
+      part(new THREE.BoxGeometry(0.006, 0.08, 0.006), '#3a2416', '#7a4a2a'),
+      part(new THREE.BoxGeometry(0.016, 0.004, 0.016).translate(0, 0.041, 0), '#3a2416', '#7a4a2a'),
+    ])), 0.0015, 75) },
+  { id: 'roman-glass', tier: 'roman', name: 'Roman glass fragment', era: '1st–3rd century AD',
+    text: 'Pale blue-green glass from a Roman bottle or jar, full of tiny bubbles. Glassmaking flourished in Londinium.',
+    mat: 'glass', build: () => jitter(part(new THREE.IcosahedronGeometry(0.018, 0).scale(1.4, 0.4, 1), '#6f9a8a', '#bfe0d4'), 0.004, 77) },
   { id: 'amphora', tier: 'roman', name: 'Amphora handle', era: 'Roman Britain',
     text: 'The handle of a large storage jar that carried olive oil, wine or fish sauce from the Mediterranean to Londinium.',
     mat: 'pottery', build: () => part(new THREE.TorusGeometry(0.04, 0.011, 5, 8, Math.PI * 0.9).rotateX(-Math.PI / 2), '#a9805a', '#d8b88a') },

@@ -9,7 +9,7 @@ import { toWorld, bankAt } from './river.js';
 const PER_METRE = 0.95; // trash pieces per metre of bank
 // Small things (light litter, plastic bits, cans) only show up once you're close to them.
 export const SMALL_SEEN_AT = 5;
-const SMALL = new Set(['paper', 'bit', 'can', 'object']);
+const SMALL = new Set(['tiny', 'paper', 'bit', 'can', 'object']);
 const CURIOS_PER_METRE = 0.09; // curiosities: looked at, never collected
 
 export function createTrashField(scene, { isBlocked = () => false, level = () => 0 } = {}) {
@@ -75,10 +75,10 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
     return item;
   }
 
-  function spawnFind(s, w, side, key, find) {
+  function spawnFind(s, w, side, key, find, depth = 0) {
     const mesh = findMesh(find);
     mesh.rotation.y = rand() * Math.PI * 2;
-    const item = addItem({ kind: 'find', find, mesh }, s, w, side, key);
+    const item = addItem({ kind: 'find', find, mesh, depth }, s, w, side, key);
     const glint = new THREE.Mesh(glintGeo, glintMat);
     glint.position.set(item.x, mesh.position.y + 0.25, item.z);
     item.glint = glint;

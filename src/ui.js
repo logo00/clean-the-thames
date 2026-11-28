@@ -1,7 +1,7 @@
 // HUD, toasts, the find card and the finds cabinet.
 import { FINDS, TIERS, CURIOS } from './items.js';
 import { findThumbnail } from './thumbs.js';
-import { BAG_CAPACITY } from './loot.js';
+import { BAG_CAPACITY, CONDITIONS, MUST_REPORT, PERMITS } from './loot.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -45,9 +45,28 @@ export function createUI({ onModalChange } = {}) {
    * Cards: { kind: 'find' | 'curio', def, mode: 'new' | 'again' | 'view' }.
    * 'view' is a card opened from the cabinet to read about something you already have.
    */
+  /**
+   * Cards in the queue:
+   *   { kind: 'find' | 'curio', def, mode: 'new' | 'again' | 'view', condition?, mustReport?, onReport? }
+   *   { kind: 'info', tag, color, title, sub, text, button }   (permit awards and the like)
+   */
   function showNextCard() {
     const card = cardQueue[0];
     if (!card) { els.card.classList.add('hidden'); notify(); return; }
+    els.card.classList.remove('hidden');
+    notify();
+    if (card.kind === 'info') {
+      els.cardTier.textContent = card.tag;
+      els.cardTier.style.background = card.color;
+      els.cardImg.style.display = 'none';
+      els.cardName.textContent = card.title;
+      els.cardEra.textContent = card.sub || '';
+      els.cardText.textContent = card.text;
+      els.cardClose.textContent = card.button || 'OK';
+      els.cardClose.focus();
+      return;
+    }
+    els.cardImg.style.display = '';
     const { kind, def, mode } = card;
     const rec = kind === 'find' ? progress?.found[def.id] : progress?.spotted?.[def.id];
     const tier = kind === 'find' ? TIERS[def.tier] : CURIO_TIER;
@@ -56,39 +75,52 @@ export function createUI({ onModalChange } = {}) {
     els.cardImg.src = findThumbnail(def);
     els.cardName.textContent = def.name;
     const seen = rec ? `${kind === 'find' ? 'found' : 'spotted'} ${rec.count === 1 ? 'once' : `${rec.count} times`}, first on ${fmtDate(rec.first)}` : '';
-    els.cardEra.textContent = kind === 'find'
-      ? (mode === 'view' && seen ? `${def.era} · ${seen}` : def.era)
-      : (mode === 'view' && seen ? seen : 'A curiosity, not for the bag');
     if (kind === 'find') {
-      // everyday and modern finds aren't historically significant: no need to report them
+      const cond = mode === 'view' ? (rec?.best != null ? `best: ${CONDITIONS[rec.best]}` : '') : (card.condition != null ? `condition: ${CONDITIONS[card.condition]}` : '');
+      els.cardEra.textContent = [def.era, cond, mode === 'view' ? seen : ''].filter(Boolean).join(' · ');
       const keep = def.tier === 'everyday' || def.tier === 'modern';
-      els.cardText.textContent = def.text + (keep ? ' Not of historical significance, so there is no need to report it: it’s yours to keep.' : '');
-      els.cardClose.textContent = mode === 'view' ? 'Close' : mode === 'new' ? 'Add to cabinet' : 'Another one! Close';
+      let extra = keep ? ' Not of historical significance, so there is no need to report it: it’s yours to keep.' : '';
+      if (MUST_REPORT.has(def.tier)) {
+        extra = mode === 'view'
+          ? (rec?.reported ? ' Recorded with the Finds Liaison Officer.' : '')
+          : ' It’s over 300 years old, so it should be reported to the Finds Liaison Officer at the Museum of London, who records finds like this for the Portable Antiquities Scheme.';
+      }
+      els.cardText.textContent = def.text + extra;
+      els.cardClose.textContent = mode === 'view' ? 'Close'
+        : card.mustReport ? 'Report it to the Finds Liaison Officer'
+        : mode === 'new' ? 'Add to cabinet' : 'Another one! Close';
     } else {
+      els.cardEra.textContent = mode === 'view' && seen ? seen : 'A curiosity, not for the bag';
       els.cardText.textContent = `${def.text} ${def.why}`;
       els.cardClose.textContent = mode === 'view' ? 'Close' : 'Leave it be';
     }
-    els.card.classList.remove('hidden');
-    notify();
     els.cardClose.focus();
   }
   function queueCard(card) {
     cardQueue.push(card);
     if (cardQueue.length === 1) showNextCard();
   }
-  function showFind(find) {
+  /** opts: { condition, onReport } — onReport is called when the player reports an old find */
+  function showFind(find, opts = {}) {
     const isNew = (progress?.found[find.id]?.count ?? 0) <= 1;
-    queueCard({ kind: 'find', def: find, mode: isNew ? 'new' : 'again' });
+    queueCard({ kind: 'find', def: find, mode: isNew ? 'new' : 'again', condition: opts.condition, mustReport: MUST_REPORT.has(find.tier), onReport: opts.onReport });
   }
   function showCurio(curio, isNew) { queueCard({ kind: 'curio', def: curio, mode: isNew ? 'new' : 'again' }); }
-  els.cardClose.addEventListener('click', () => { cardQueue.shift(); showNextCard(); });
+  function showInfo(info) { queueCard({ kind: 'info', ...info }); }
+  els.cardClose.addEventListener('click', () => {
+    const card = cardQueue.shift();
+    if (card?.mustReport && card.mode !== 'view') card.onReport?.();
+    showNextCard();
+  });
 
   function cabTile(def, rec, onOpen) {
     const b = document.createElement('button');
     b.type = 'button';
     if (rec) {
       b.className = 'cab-item';
-      b.innerHTML = `<img alt="" src="${findThumbnail(def)}"><div>${def.name}</div><div class="n">× ${rec.count}</div>`;
+      const cond = rec.best != null ? ` · ${CONDITIONS[rec.best]}` : '';
+      const badge = rec.reported ? '<span class="recorded" title="Recorded by the Finds Liaison Officer">recorded</span>' : '';
+      b.innerHTML = `<img alt="" src="${findThumbnail(def)}"><div>${def.name}</div><div class="n">× ${rec.count}${cond}</div>${badge}`;
       b.addEventListener('click', onOpen);
     } else {
       b.className = 'cab-item missing';
@@ -115,6 +147,14 @@ export function createUI({ onModalChange } = {}) {
     }
     cabSection('Spotted on the foreshore', CURIO_TIER.color, CURIOS, (c) => progress.spotted?.[c.id], 'curio');
     els.cabDetail.textContent = 'Tap anything you’ve found to learn more about it. The more litter you clear, the rarer the finds become.';
+    // permit and reputation at the top
+    const p = progress.permit || 0;
+    const next = PERMITS[p + 1];
+    const head = document.createElement('div');
+    head.className = 'cab-permit';
+    const reported = Object.values(progress.found).reduce((t, r) => t + (r.reported || 0), 0);
+    head.textContent = `${PERMITS[p].name} · reputation ${progress.rep || 0}${next ? ` (${next.name} at ${next.rep})` : ''} · ${reported} find${reported === 1 ? '' : 's'} recorded with the Finds Liaison Officer`;
+    els.cabBody.prepend(head);
   }
 
   function openCabinet() {
@@ -131,7 +171,7 @@ export function createUI({ onModalChange } = {}) {
   window.addEventListener('keydown', (e) => {
     if (e.code === 'KeyI') { els.cab.classList.contains('hidden') ? openCabinet() : closeCabinet(); }
     if (e.code === 'Escape') {
-      if (!els.card.classList.contains('hidden')) { cardQueue.shift(); showNextCard(); }
+      if (!els.card.classList.contains('hidden')) els.cardClose.click();
       else closeCabinet();
     }
   });
@@ -141,6 +181,7 @@ export function createUI({ onModalChange } = {}) {
     setStats,
     showFind,
     showCurio,
+    showInfo,
     get modalOpen() { return anyOpen(); },
     setPickupEnabled(on) { els.pickup.disabled = !on; },
     onPickupButton(fn) { els.pickup.addEventListener('click', fn); },

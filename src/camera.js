@@ -6,14 +6,15 @@
 // The camera is pulled in if a wall or parapet would block the view of the player.
 import * as THREE from 'three';
 
-const DEFAULTS = { yaw: 0, pitch: THREE.MathUtils.degToRad(42), dist: 13 };
+const DEFAULTS = { yaw: 0, pitch: THREE.MathUtils.degToRad(20), dist: 10 };
 const deg = THREE.MathUtils.degToRad;
 /** Preset views on keys 1–4 (and the View button): all directly behind the mudlark's back. */
 export const PRESETS = [
-  { name: 'Standard', pitch: deg(32), dist: 9 },
+  // low angles to the ground, so you look along the foreshore rather than down on it
+  { name: 'Standard', pitch: deg(18), dist: 8.5 },
   { name: 'Over the shoulder', pitch: deg(14), dist: 3.6 },
-  { name: 'High behind', pitch: deg(58), dist: 15 },
-  { name: 'Far behind', pitch: deg(22), dist: 32 },
+  { name: 'High behind', pitch: deg(30), dist: 14 },
+  { name: 'Far behind', pitch: deg(11), dist: 30 },
 ];
 const LIMITS = {
   pitchMin: THREE.MathUtils.degToRad(8),

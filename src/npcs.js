@@ -26,6 +26,8 @@ export function createMudlarks(scene, { level, onGreet }) {
       body: BODIES[Math.floor(r() * BODIES.length)].id,
       skin: SKIN_TONES[Math.floor(r() * SKIN_TONES.length)],
       hair: HAIR_COLOURS[Math.floor(r() * HAIR_COLOURS.length)],
+      gloves: r() < 0.5 ? 'yellow' : 'black',
+      outfit: 'field',
     };
     const fig = buildPlayer(scene, look);
     fig.setBagFill(r() * 0.8);
@@ -44,6 +46,8 @@ export function createMudlarks(scene, { level, onGreet }) {
   return {
     /** Debug: how many mudlarks are out nearby. */
     get count() { return [...people.values()].filter(Boolean).length; },
+    /** Debug: the mudlarks' figures. */
+    get figures() { return [...people.values()].filter(Boolean).map((p) => p.fig); },
     update(dt, player, lowTide) {
       const a0 = Math.floor(player.s / STRETCH);
       const want = new Set();
@@ -82,6 +86,8 @@ export function createMudlarks(scene, { level, onGreet }) {
         }
         p.fig.body.rotation.y = p.heading;
         p.fig.animate(dt, speed / 1.6, p.bend * 0.85);
+        // sweep the detector from side to side as they go
+        if (p.fig.detector) { p.sweep = (p.sweep || 0) + dt; p.fig.detector.rotation.y = Math.sin(p.sweep * 1.8) * 0.5; }
 
         if (!p.greeted && Math.hypot(xz[0] - player.x, xz[1] - player.z) < 4) {
           p.greeted = true;

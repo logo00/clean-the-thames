@@ -12,7 +12,12 @@ export const BODIES = [
   { id: 'man', label: 'Man' },
   { id: 'other', label: 'Other' },
 ];
-export const DEFAULT_LOOK = { body: 'other', skin: SKIN_TONES[2], hair: HAIR_COLOURS[1] };
+// protective gloves: always worn on the foreshore
+export const GLOVES = [
+  { id: 'yellow', label: 'Yellow', colors: ['#c9a01f', '#f2d040'] },
+  { id: 'black', label: 'Black', colors: ['#141414', '#353535'] },
+];
+export const DEFAULT_LOOK = { body: 'other', skin: SKIN_TONES[2], hair: HAIR_COLOURS[1], gloves: 'yellow' };
 
 const shade = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexString();
 
@@ -42,13 +47,18 @@ function buildFigure(body, look) {
   const { cloth, soft } = mats();
   const b = BUILD[look.body] || BUILD.other;
   const skin = look.skin, hair = look.hair;
+  // you wear a hi-vis vest over a navy jacket; other mudlarks dress in field greens and browns
+  const field = look.outfit === 'field';
+  const O = field
+    ? { legs: ['#4a3a28', '#6a5438'], jacket: ['#3f4a2a', '#5a6a3a'], sleeve: ['#3a4426', '#54623a'], hat: ['#5a4630', '#7a6040'] }
+    : { legs: ['#2e3a2c', '#3f4d3a'], jacket: ['#2f4256', '#3d556d'], sleeve: ['#2a3b4d', '#3d556d'], hat: ['#7a2323', '#a63a32'] };
 
   // Legs pivot at the hip so they can swing.
   const legs = [];
   for (const side of [-1, 1]) {
     const hip = new THREE.Group();
     hip.position.set(b.hip * side, 0.86, 0);
-    const leg = part(new THREE.BoxGeometry(b.legW, 0.62, 0.18), '#2e3a2c', '#3f4d3a', cloth);
+    const leg = part(new THREE.BoxGeometry(b.legW, 0.62, 0.18), O.legs[0], O.legs[1], cloth);
     leg.position.y = -0.31 - 0.08;
     hip.add(leg);
     const boot = part(new THREE.BoxGeometry(0.18, 0.2, 0.3), '#1d1f1c', '#3a3b34', soft);
@@ -58,21 +68,34 @@ function buildFigure(body, look) {
     legs.push(hip);
   }
 
-  const torso = part(new THREE.BoxGeometry(b.torso, 0.58, 0.26), '#2f4256', '#3d556d', cloth);
+  const torso = part(new THREE.BoxGeometry(b.torso, 0.58, 0.26), O.jacket[0], O.jacket[1], cloth);
   torso.position.y = 1.15;
   body.add(torso);
-  const vest = part(new THREE.BoxGeometry(b.torso + 0.02, 0.34, 0.28), '#c9a61c', '#e8cf3a', cloth);
-  vest.position.y = 1.2;
-  body.add(vest);
+  if (!field) {
+    const vest = part(new THREE.BoxGeometry(b.torso + 0.02, 0.34, 0.28), '#c9a61c', '#e8cf3a', cloth);
+    vest.position.y = 1.2;
+    body.add(vest);
+  } else {
+    // a waxed jacket's pockets and collar
+    for (const sx of [-1, 1]) {
+      const pocket = part(new THREE.BoxGeometry(0.12, 0.1, 0.02), '#2f3820', '#4a5630', cloth);
+      pocket.position.set(sx * b.torso * 0.25, 1.0, 0.135);
+      body.add(pocket);
+    }
+    const collar = part(new THREE.BoxGeometry(b.torso * 0.75, 0.06, 0.28), '#5a4630', '#7a6040', cloth);
+    collar.position.y = 1.43;
+    body.add(collar);
+  }
 
   const arms = [];
   for (const side of [-1, 1]) {
     const shoulder = new THREE.Group();
     shoulder.position.set(b.shoulder * side, 1.4, 0);
-    const arm = part(new THREE.BoxGeometry(0.13, 0.56, 0.14), '#2a3b4d', '#3d556d', cloth);
+    const arm = part(new THREE.BoxGeometry(0.13, 0.56, 0.14), O.sleeve[0], O.sleeve[1], cloth);
     arm.position.y = -0.28;
     shoulder.add(arm);
-    const glove = part(new THREE.BoxGeometry(0.12, 0.12, 0.12), '#5a3d1f', '#7a5a33', soft);
+    const gc = (GLOVES.find((g) => g.id === look.gloves) || GLOVES[0]).colors;
+    const glove = part(new THREE.BoxGeometry(0.13, 0.14, 0.13), gc[0], gc[1], soft);
     glove.position.y = -0.6;
     shoulder.add(glove);
     body.add(shoulder);
@@ -110,9 +133,24 @@ function buildFigure(body, look) {
     H(0.24, 0.035, 0.03, 0, 1.675, 0.11);           // a short fringe; the rest tucked under the hat
   }
 
-  const hat = part(new THREE.BoxGeometry(0.27, 0.13, 0.27), '#7a2323', '#a63a32', cloth);
+  const hat = part(new THREE.BoxGeometry(0.27, 0.13, 0.27), O.hat[0], O.hat[1], cloth);
   hat.position.y = 1.73;
   body.add(hat);
+  let detector = null;
+  if (field) {
+    // wide-brimmed hat
+    const brim = part(new THREE.CylinderGeometry(0.26, 0.26, 0.02, 10), O.hat[0], O.hat[1], cloth);
+    brim.position.y = 1.67;
+    body.add(brim);
+    // metal detector held out in front: shaft, control box and search coil, swept side to side
+    detector = new THREE.Group();
+    detector.position.set(b.shoulder, 1.05, 0.12);
+    const shaft = part(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 5).rotateX(Math.PI / 2 - 0.75).translate(0, -0.33, 0.38), '#2a2a2a', '#5a5a5a', soft);
+    const boxG = part(new THREE.BoxGeometry(0.07, 0.06, 0.12).translate(0, 0.02, 0.05), '#1b1b1b', '#3a3a3a', soft);
+    const coil = part(new THREE.TorusGeometry(0.12, 0.018, 4, 12).rotateX(Math.PI / 2).translate(0, -0.72, 0.78), '#1b1b1b', '#3a3a3a', soft);
+    detector.add(shaft, boxG, coil);
+    body.add(detector);
+  }
 
   // the collecting sack on the back
   const bag = part(new THREE.IcosahedronGeometry(0.22, 0), '#6f6142', '#a8966a', cloth, 0.4);
@@ -120,7 +158,7 @@ function buildFigure(body, look) {
   bag.position.set(0, 1.12, -0.25);
   body.add(bag);
 
-  return { legs, arms, bag };
+  return { legs, arms, bag, detector };
 }
 
 export function buildPlayer(scene, look = DEFAULT_LOOK) {
@@ -137,6 +175,7 @@ export function buildPlayer(scene, look = DEFAULT_LOOK) {
     root,
     body,
     get bag() { return parts.bag; },
+    get detector() { return parts.detector; },
     /** Change skin / hair / body type. */
     setLook(next) {
       for (const c of [...body.children]) {

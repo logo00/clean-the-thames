@@ -101,8 +101,50 @@ const BUILDERS = {
     g.add(meshOf(p, mats().paint));
     return { group: g, length: 8, beam: 2.8, speed: 9, wake: 0.12, name: 'police boat' };
   },
+  lifeboat() {
+    // RNLI inshore lifeboat: orange tubes, navy hull, console with a blue light, crew in yellow helmets
+    const p = [
+      box(9, 0.7, 2.2, 0, 0.1, 0, '#13213f', '#24396a'),
+      box(9.2, 0.75, 0.7, 0, 0.55, -1.2, '#c84a0f', '#f0701e'),
+      box(9.2, 0.75, 0.7, 0, 0.55, 1.2, '#c84a0f', '#f0701e'),
+      box(1.4, 0.75, 3.1, 4.4, 0.55, 0, '#c84a0f', '#f0701e'),
+      box(1.4, 1.2, 1.4, 0.2, 1.2, 0, '#13213f', '#24396a'),
+      box(0.25, 0.25, 0.25, 0.2, 1.95, 0, '#2f6fff', '#8fb4ff'),
+      box(1.8, 1.4, 0.15, -1.6, 1.4, 0, '#2a2a2a', '#4a4a4a'), // A-frame
+      box(1.2, 0.8, 0.8, -4, 0.7, 0, '#1b1b1b', '#3a3a3a'),     // outboard
+    ];
+    for (const [x, z] of [[-0.8, -0.5], [-0.8, 0.5], [1.4, 0]]) {
+      p.push(box(0.45, 0.8, 0.45, x, 1.1, z, '#c84a0f', '#f0701e'));   // crew in orange kit
+      p.push(box(0.32, 0.3, 0.32, x, 1.65, z, '#d8b42a', '#f8d84a'));  // yellow helmets
+    }
+    const g = new THREE.Group();
+    g.add(meshOf(p, mats().paint));
+    return { group: g, length: 9, beam: 3, speed: 10, wake: 0.13, name: 'RNLI lifeboat' };
+  },
+  fireboat() {
+    // London Fire Brigade fireboat: red hull, white cabin, chequered band, blue lights, roof monitors
+    const p = [
+      box(14, 1.8, 4.6, 0, 0.2, 0, '#7a0f12', '#c41e22'),
+      box(2.4, 1.2, 3.4, 7, 0.5, 0, '#7a0f12', '#c41e22'),
+      box(7, 2.2, 3.8, -0.5, 2.2, 0, '#d8d8d4', '#ffffff'),
+      box(0.25, 0.25, 0.25, 1.5, 3.45, -1.2, '#2f6fff', '#8fb4ff'),
+      box(0.25, 0.25, 0.25, 1.5, 3.45, 1.2, '#2f6fff', '#8fb4ff'),
+      box(0.5, 0.5, 0.5, -2, 3.55, 0, '#c41e22', '#e8403a'),              // water monitor
+      box(1.4, 0.18, 0.18, -1.3, 3.75, 0, '#b0b0ac', '#e0e0dc'),          // its nozzle
+      box(0.5, 0.5, 0.5, 4.8, 1.55, 0, '#c41e22', '#e8403a'),             // bow monitor
+      box(1.2, 0.18, 0.18, 5.5, 1.75, 0, '#b0b0ac', '#e0e0dc'),
+    ];
+    // yellow and red chequered band along the hull
+    for (let i = 0; i < 14; i++) {
+      for (const z of [-2.32, 2.32]) p.push(box(1, 0.45, 0.05, -6.5 + i, 1.0, z, ...(i % 2 ? ['#c41e22', '#e8403a'] : ['#e0c020', '#ffe44a'])));
+    }
+    const win = [box(7.05, 0.9, 3.85, -0.5, 2.7, 0, '#c9d2dc', '#ffffff', 3)];
+    const g = new THREE.Group();
+    g.add(meshOf(p, mats().paint), meshOf(win, mats().windows));
+    return { group: g, length: 16, beam: 4.6, speed: 7, wake: 0.18, name: 'fireboat' };
+  },
 };
-const MIX = [['clipper', 3], ['tour', 3], ['tug', 1.2], ['rib', 1]];
+const MIX = [['clipper', 3], ['tour', 3], ['tug', 1.2], ['rib', 1], ['lifeboat', 1], ['fireboat', 0.7]];
 
 /** A V of foam trailing behind a boat (Kelvin wake, about 20° either side). */
 function wakeMesh(length, beam) {

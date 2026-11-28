@@ -1,6 +1,6 @@
 import * as THREE from 'three';
 import { createWaterMaterial } from './water.js';
-import { buildPlayer, SKIN_TONES, HAIR_COLOURS, BODIES, DEFAULT_LOOK } from './player.js';
+import { buildPlayer, SKIN_TONES, HAIR_COLOURS, BODIES, GLOVES, DEFAULT_LOOK } from './player.js';
 import { createLookPreview } from './preview.js';
 import { createControls } from './controls.js';
 import { createOrbitCamera, PRESETS as VIEWS } from './camera.js';
@@ -23,6 +23,7 @@ import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.j
 import { TRASH_BY_ID } from './items.js';
 import {
   BAG_CAPACITY, findChance, rollFind, regionBias, loadProgress, saveProgress, bagFill,
+  PERMITS, permitFor, REPORT_REP, MUST_REPORT, rollCondition,
 } from './loot.js';
 import { verticalGradient } from './geometry.js';
 
@@ -164,6 +165,18 @@ function renderChooser() {
     btn.addEventListener('click', () => setLook({ body: b.id }));
     bodyEl.appendChild(btn);
   }
+  const gloveEl = document.getElementById('look-gloves');
+  gloveEl.innerHTML = '';
+  for (const gl of GLOVES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = gl.label;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(look.gloves === gl.id));
+    btn.classList.toggle('on', look.gloves === gl.id);
+    btn.addEventListener('click', () => setLook({ gloves: gl.id }));
+    gloveEl.appendChild(btn);
+  }
   for (const [id, list, key, label] of [['look-skin', SKIN_TONES, 'skin', 'Skin tone'], ['look-hair', HAIR_COLOURS, 'hair', 'Hair colour']]) {
     const el = document.getElementById(id);
     el.innerHTML = '';
@@ -268,11 +281,44 @@ function requestPickup(item) {
   state.goal = item;
 }
 
+// ---------------------------------------------------------------- reputation and permits
+const repLine = document.getElementById('rep-line');
+function updateRepLine() {
+  const p = progress.permit || 0;
+  const next = PERMITS[p + 1];
+  repLine.textContent = next
+    ? `${PERMITS[p].name} · reputation ${progress.rep || 0} / ${next.rep}`
+    : `${PERMITS[p].name} · reputation ${progress.rep || 0}`;
+  document.body.classList.toggle('permit-1', p >= 1);
+  document.body.classList.toggle('permit-2', p >= 2);
+}
+function addRep(n) {
+  if (!n) return;
+  progress.rep = (progress.rep || 0) + n;
+  const p = permitFor(progress.rep);
+  if (p > (progress.permit || 0)) {
+    progress.permit = p;
+    const P = PERMITS[p];
+    ui.showInfo({
+      tag: 'Permit granted', color: '#d8b45a', title: P.name,
+      sub: 'A foreshore permit, as issued by the Port of London Authority',
+      text: `Your litter-picking and careful recording have earned you a ${P.name}. You may now ${P.can.charAt(0).toLowerCase()}${P.can.slice(1)} `
+        + (p === 1 ? 'Press X, or the Scrape button, while standing on the foreshore. ' : 'Press G, or the Dig button, to dig. ')
+        + 'Not on the City of London’s north bank, where it’s eyes only, and not right beside the bridges.',
+      button: 'Thank you',
+    });
+    audio.find('roman');
+  }
+  updateRepLine();
+}
+updateRepLine();
+
 function collect(item) {
   trash.remove(item);
   if (item.kind === 'trash') {
     progress.bag.push(item.type.id);
     progress.totalTrash += 1;
+    addRep(1);
     audio.pickup(item.type.id);
     // the low-tide mud holds the best finds
     const lowBonus = item.h < 0 ? 1.6 : 1;
@@ -291,8 +337,19 @@ function collect(item) {
     const f = item.find;
     const rec = progress.found[f.id] || { count: 0, first: Date.now() };
     rec.count += 1;
+    const condition = rollCondition(Math.random, item.depth || 0);
+    rec.best = Math.max(rec.best ?? -1, condition);
     progress.found[f.id] = rec;
-    ui.showFind(f);
+    addRep(f.tier === 'georgian' ? REPORT_REP.georgian : MUST_REPORT.has(f.tier) ? 0 : 1);
+    ui.showFind(f, {
+      condition,
+      onReport: () => {
+        rec.reported = (rec.reported || 0) + 1;
+        addRep(REPORT_REP[f.tier]);
+        ui.toast(`Recorded by the Finds Liaison Officer: +${REPORT_REP[f.tier]} reputation`, 'good');
+        saveProgress(progress);
+      },
+    });
     audio.find(f.tier);
   }
   saveProgress(progress);
@@ -306,9 +363,90 @@ function inspect(item) {
   const rec = progress.spotted[c.id] || { count: 0, first: Date.now() };
   rec.count += 1;
   progress.spotted[c.id] = rec;
+  if (rec.count === 1) addRep(2);
   saveProgress(progress);
   ui.showCurio(c, rec.count === 1);
 }
+
+// ---------------------------------------------------------------- scraping and digging
+const holes = [];
+const holeMat = new THREE.MeshStandardMaterial({ color: '#3b3026', roughness: 1, polygonOffset: true, polygonOffsetFactor: -2 });
+const spoilMat = new THREE.MeshStandardMaterial({ color: '#5a4a38', roughness: 1, flatShading: true });
+const SCRAPE_LINES = ['Just mud and oyster shell this time.', 'Nothing but gravel.', 'A bit of brick, nothing more.', 'Only coal and bone fragments.'];
+
+/** Why you can't scrape or dig here, or null if you can. */
+function noDigReason(f) {
+  const bridgeS = (n) => RIVER.bridges.find((b) => b.name === n)?.s ?? -1e9;
+  if (f.h < tide.level + 0.05) return 'You can’t dig under water.';
+  if (f.side > 0 && f.s > bridgeS('Blackfriars Bridge') - 60 && f.s < bridgeS('Tower Bridge') + 100) {
+    return 'City of London foreshore: eyes only here, no scraping or digging.';
+  }
+  if (RIVER.bridges.some((b) => Math.abs(b.s - f.s) < 25)) return 'Too close to the bridge to scrape or dig.';
+  if (holes.some((h) => Math.hypot(h.x - state.x, h.z - state.z) < 1.3)) return 'You’ve already searched this spot.';
+  return null;
+}
+
+function startWork(depth) {
+  if (modalOpen() || state.pick || state.work) return;
+  if ((progress.permit || 0) < depth) {
+    ui.toast(depth === 1 ? 'Scraping needs a Standard Permit: keep clearing litter and reporting finds.' : 'Digging needs a Mudlark Permit.', 'warn');
+    return;
+  }
+  const f = footing(state.x, state.z);
+  if (!f) return;
+  const why = noDigReason(f);
+  if (why) { ui.toast(why, 'warn'); return; }
+  state.goal = null;
+  state.work = { t: 0, dur: depth === 1 ? 2.2 : 3.6, depth, f, tick: 0 };
+}
+
+function finishWork(w) {
+  const { depth, f } = w;
+  // leave a scrape or a hole (holes are backfilled after a while)
+  const r = depth === 1 ? 0.38 : 0.55;
+  const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 10).rotateX(-Math.PI / 2), holeMat);
+  hole.scale.z = depth === 1 ? 1.6 : 1;
+  hole.position.set(state.x, f.h + 0.02, state.z);
+  hole.rotation.y = state.heading;
+  scene.add(hole);
+  const parts = [hole];
+  if (depth === 2) {
+    const spoil = new THREE.Mesh(new THREE.IcosahedronGeometry(0.32, 0).scale(1.2, 0.45, 1), spoilMat);
+    spoil.position.set(state.x + Math.cos(state.heading) * 0.8, f.h + 0.05, state.z - Math.sin(state.heading) * 0.8);
+    scene.add(spoil);
+    parts.push(spoil);
+  }
+  holes.push({ x: state.x, z: state.z, parts, until: clock.elapsedTime + (depth === 2 ? 45 : 90) });
+
+  const chance = depth === 1 ? 0.3 : 0.48;
+  if (Math.random() < chance) {
+    const find = rollFind(progress.totalTrash, Math.random, regionBias(f.s, f.side, LANDMARKS), depth);
+    const fx = state.x + Math.sin(state.heading) * 0.5, fz = state.z + Math.cos(state.heading) * 0.5;
+    const ff = footing(fx, fz) || f;
+    trash.spawnFind(ff.s, Math.max(0.8, ff.w), f.side, 'dig', find, depth);
+    audio.glint();
+    ui.toast(depth === 1 ? 'Something turned up in the scrape!' : 'Something in the hole!', 'good');
+  } else {
+    ui.toast(SCRAPE_LINES[Math.floor(Math.random() * SCRAPE_LINES.length)]);
+  }
+}
+
+function updateHoles(time) {
+  for (let i = holes.length - 1; i >= 0; i--) {
+    const h = holes[i];
+    if (time > h.until) {
+      for (const m of h.parts) { scene.remove(m); m.geometry.dispose(); }
+      holes.splice(i, 1);
+    }
+  }
+}
+
+window.addEventListener('keydown', (e) => {
+  if (e.code === 'KeyX') startWork(1);
+  if (e.code === 'KeyG') startWork(2);
+});
+document.getElementById('btn-scrape').addEventListener('click', () => startWork(1));
+document.getElementById('btn-dig').addEventListener('click', () => startWork(2));
 
 function emptyBagIfAtBin(time) {
   if (!progress.bag.length) return;
@@ -316,6 +454,7 @@ function emptyBagIfAtBin(time) {
   if (!stairs || dist > 1.7) return;
   const n = progress.bag.length;
   progress.emptied += n;
+  addRep(3);
   progress.bag = [];
   saveProgress(progress);
   refreshStats();
@@ -423,7 +562,14 @@ function tick() {
   const maxSpeed = controls.running ? 5.5 : 3.2;
   let wantSpeed = mag * maxSpeed;
 
-  if (state.pick) {
+  if (state.work) {
+    // scraping or digging: stay put, stooped, with the sound of the trowel
+    wantSpeed = 0;
+    state.work.t += dt;
+    state.work.tick -= dt;
+    if (state.work.tick <= 0) { state.work.tick = 0.4; audio.step(true); }
+    if (state.work.t >= state.work.dur) { const w = state.work; state.work = null; finishWork(w); }
+  } else if (state.pick) {
     wantSpeed = 0;
     state.pick.t += dt;
     if (!state.pick.done && state.pick.t >= PICK_GRAB) {
@@ -481,9 +627,11 @@ function tick() {
   updateTideGauge();
 
   emptyBagIfAtBin(time);
+  updateHoles(time);
 
   let bend = 0;
-  if (state.pick) {
+  if (state.work) bend = 0.85 + Math.sin(state.work.t * 9) * 0.12;
+  else if (state.pick) {
     const t = state.pick.t / PICK_TIME;
     bend = t < 0.45 ? t / 0.45 : 1 - (t - 0.45) / 0.55;
   }
@@ -577,7 +725,8 @@ function updateTargetLabel() {
     const fits = t.type.volume <= room;
     tLabel.className = fits ? '' : 'toobig';
     tName.textContent = t.type.name;
-    tKind.textContent = fits ? `${t.type.classLabel} · ${t.type.volume} of ${BAG_CAPACITY}` : `${t.type.classLabel} · bag too full`;
+    tKind.textContent = t.type.volume === 0 ? `${t.type.classLabel} · takes no space`
+      : fits ? `${t.type.classLabel} · ${t.type.volume} of ${BAG_CAPACITY}` : `${t.type.classLabel} · bag too full`;
   }
 }
 const tideFill = document.getElementById('tide-fill');
