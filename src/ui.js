@@ -42,12 +42,14 @@ export function createUI({ onModalChange } = {}) {
     const find = cardQueue[0];
     if (!find) { els.card.classList.add('hidden'); notify(); return; }
     const tier = TIERS[find.tier];
-    els.cardTier.textContent = tier.label;
+    els.cardTier.textContent = find.complete ? `${tier.label} · complete!` : tier.label;
     els.cardTier.style.background = tier.color;
     els.cardImg.src = findThumbnail(find);
     els.cardName.textContent = find.name;
     els.cardEra.textContent = find.era;
-    els.cardText.textContent = find.text;
+    // everyday and modern finds aren't historically significant: no need to report them
+    const keep = find.tier === 'everyday' || find.tier === 'modern';
+    els.cardText.textContent = find.text + (keep ? ' Not of historical significance, so there is no need to report it: it’s yours to keep.' : '');
     const isNew = (progress?.found[find.id]?.count ?? 0) <= 1;
     els.cardClose.textContent = isNew ? 'Add to cabinet' : 'Another one! Close';
     els.card.classList.remove('hidden');

@@ -2,6 +2,7 @@
 import * as THREE from 'three';
 import { surfaceMaterial } from './geometry.js';
 import { makeSoftTexture, makeGrainTexture, makeWoodTexture, makeClothTexture, makePatternTexture } from './textures.js';
+import * as F from './finds-textures.js';
 
 let cache = null;
 
@@ -21,6 +22,18 @@ export function sharedMaterials() {
     delft: surfaceMaterial(makePatternTexture('#3a5fa8', 83), { roughness: 0.4, side: THREE.DoubleSide }),
     pottery: surfaceMaterial(soft, { roughness: 0.6, side: THREE.DoubleSide }),
     glaze: surfaceMaterial(soft, { roughness: 0.25, side: THREE.DoubleSide }),
+    // minor finds
+    flowblue: surfaceMaterial(F.flowBlueTexture(), { roughness: 0.3, side: THREE.DoubleSide }),
+    floral: surfaceMaterial(F.floralPrintTexture(), { roughness: 0.3, side: THREE.DoubleSide }),
+    keiller: surfaceMaterial(F.keillerTexture(), { roughness: 0.35, side: THREE.DoubleSide }),
+    botanic: surfaceMaterial(F.botanicTexture(), { roughness: 0.25, side: THREE.DoubleSide }),
+    banded: surfaceMaterial(F.bandedTexture(), { roughness: 0.3, side: THREE.DoubleSide }),
+    border: surfaceMaterial(F.borderPrintTexture(), { roughness: 0.3, side: THREE.DoubleSide }),
+    majolica: surfaceMaterial(F.majolicaTexture(), { roughness: 0.2, side: THREE.DoubleSide }),
+    london: surfaceMaterial(F.letteredTexture('LONDON', '#c9bea5', '#7a6e58'), { roughness: 0.8, side: THREE.DoubleSide }),
+    atlas: surfaceMaterial(F.letteredTexture('ATLAS', '#8a4a22', '#d8b48a'), { roughness: 0.35, side: THREE.DoubleSide }),
+    pepper: surfaceMaterial(F.pepperTexture(), { roughness: 0.3 }),
+    seaglass: surfaceMaterial(soft, { roughness: 0.85, transparent: true, opacity: 0.88 }),
   };
   return cache;
 }

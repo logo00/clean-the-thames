@@ -3,6 +3,7 @@ import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { boxUV, verticalGradient, jitter } from './geometry.js';
 import { sharedMaterials } from './materials.js';
+import { mulberry32 } from './noise.js';
 
 /** Make one coloured part: world UVs + bottom→top gradient. */
 function part(geo, bottom, top, uv = 0.15) {
@@ -35,6 +36,7 @@ export const TRASH_CLASSES = {
   paper: { label: 'Light litter', volume: 1 },
   bit: { label: 'Plastic bit', volume: 2 },
   can: { label: 'Tin can', volume: 2 },
+  object: { label: 'Small object', volume: 2 },
   bottle: { label: 'Bottle', volume: 8 },
   large: { label: 'Large plastic', volume: 8 },
   bulky: { label: 'Bulky item', volume: 20 },
@@ -146,6 +148,93 @@ const TRASH_DEFS = [
     variants: [['#a02a5a', '#e04f8a'], ['#1f6a6a', '#3fb0a8']],
     build: ([a, b], s) => jitter(part(new THREE.CylinderGeometry(0.05, 0.045, 0.02, 7).scale(1, 1, 2.3), a, b), 0.006, s),
   },
+  // ---- more plastic bits (2)
+  {
+    id: 'plasticbit', name: 'Bit of plastic', cls: 'bit', weight: 6, mat: 'plastic',
+    variants: [['#8a8d8f', '#c4c6c4'], ['#7f95a8', '#b4c4d0'], ['#c9c2ae', '#ece6d6'], ['#9a8f86', '#cfc5b9']],
+    build: ([a, b], s) => jitter(part(new THREE.IcosahedronGeometry(0.03, 0).scale(1.4, 0.35, 1), a, b), 0.01, s),
+  },
+  {
+    id: 'wire', name: 'Plastic-coated wire', cls: 'bit', weight: 3, mat: 'plastic',
+    variants: [['#a81f1f', '#e04a3a'], ['#1f4f9e', '#4a7fd0'], ['#2c7a35', '#5ab066'], ['#c9a21f', '#f0cf4a'], ['#1b1b1b', '#3a3a3a']],
+    build: ([a, b], s) => {
+      const r = mulberry32(s * 31 + 7);
+      const pts = [];
+      for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(i * 0.05 - 0.125, 0.004, (r() - 0.5) * 0.08));
+      return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.004, 4, false), a, b);
+    },
+  },
+  {
+    id: 'oddplastic', name: 'Something plastic…?', cls: 'bit', weight: 2.5, mat: 'plastic',
+    variants: [['#b0507a', '#e48ab0'], ['#2f8f8a', '#6fd0c8'], ['#8a8f3a', '#c4c86a'], ['#6a5a8f', '#a090c8']],
+    // no two quite alike, and none of them make sense
+    build: ([a, b], s) => {
+      const r = mulberry32(s * 97 + 3);
+      return jitter(merge([
+        part(new THREE.TorusGeometry(0.025, 0.008, 4, 7, Math.PI * (0.8 + r())).rotateX(Math.PI / 2), a, b),
+        part(new THREE.BoxGeometry(0.03, 0.012, 0.018).translate(0.03, 0.004, 0.01), b, a),
+        part(new THREE.CylinderGeometry(0.006, 0.01, 0.03, 5).rotateZ(Math.PI / 2).translate(-0.03, 0.004, -0.012), a, b),
+      ]), 0.004, s);
+    },
+  },
+  // ---- small objects (2)
+  {
+    id: 'tennisball', name: 'Tennis ball', cls: 'object', weight: 1.2, mat: 'cloth',
+    variants: [['#a8b82a', '#d8e84a'], ['#8f9a3a', '#b8c24f']],
+    build: ([a, b]) => part(new THREE.IcosahedronGeometry(0.033, 1), a, b),
+  },
+  {
+    id: 'dollarm', name: "Doll's arm", cls: 'object', weight: 0.25, mat: 'plastic',
+    variants: [['#d8a890', '#f2cdb8'], ['#a8785a', '#c99a7a'], ['#e0b8a8', '#f8dcd0']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.012, 0.016, 0.09, 6), a, b),
+      part(new THREE.IcosahedronGeometry(0.014, 0).scale(1, 1.2, 0.7).translate(0, 0.055, 0), a, b),
+      part(new THREE.CylinderGeometry(0.017, 0.017, 0.012, 6).translate(0, -0.05, 0), a, b),
+    ])),
+  },
+  {
+    id: 'falseteeth', name: 'Half a set of false teeth', cls: 'object', weight: 0.12, mat: 'glossy',
+    variants: [['#c96a78', '#e88f9a']],
+    build: ([a, b]) => {
+      const arc = Math.PI * 0.55;
+      const parts = [part(new THREE.TorusGeometry(0.03, 0.007, 4, 8, arc).rotateX(-Math.PI / 2).rotateY(-arc / 2 + Math.PI / 2), a, b)];
+      for (let i = 0; i < 6; i++) {
+        const t = -arc / 2 + (i + 0.5) * (arc / 6) + Math.PI / 2;
+        parts.push(part(new THREE.BoxGeometry(0.008, 0.01, 0.006).rotateY(-t).translate(Math.cos(t) * 0.03, 0.008, -Math.sin(t) * 0.03), '#e8e2cf', '#fbf8ef'));
+      }
+      return merge(parts);
+    },
+  },
+  // ---- bigger things (8)
+  {
+    id: 'hose', name: 'Length of rubber hose', cls: 'large', weight: 1, mat: 'soft',
+    variants: [['#1f5a2a', '#3f8a4a'], ['#1a1a1a', '#3a3a3a'], ['#b8501a', '#e07a3a']],
+    build: ([a, b], s) => {
+      const r = mulberry32(s * 13 + 5);
+      const pts = [];
+      for (let i = 0; i < 5; i++) pts.push(new THREE.Vector3(i * 0.09 - 0.18, 0.016, (r() - 0.5) * 0.1));
+      return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 14, 0.016, 6, false), a, b);
+    },
+  },
+  {
+    id: 'trainer', name: 'Trainer', cls: 'large', weight: 1, mat: 'plastic',
+    variants: [['#1f3f8f', '#4a70d0'], ['#b8b8b4', '#f2f2ee'], ['#1b1b1b', '#3f3f3f'], ['#a81f3a', '#e04a5a']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.27, 0.025, 0.095).translate(0, 0.0125, 0), '#d8d8d4', '#f4f4f0'),
+      part(new THREE.BoxGeometry(0.2, 0.06, 0.085).translate(-0.025, 0.055, 0), a, b),
+      part(new THREE.BoxGeometry(0.07, 0.04, 0.08).translate(0.1, 0.045, 0), a, b),
+    ]), 0.006, s),
+  },
+  {
+    id: 'leathershoe', name: 'Old leather shoe', cls: 'large', weight: 0.7, mat: 'soft',
+    variants: [['#2e1f14', '#5a3d26'], ['#1a1410', '#3a2a1e']],
+    // squashed and curled up from years in the mud
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.26, 0.018, 0.085).translate(0, 0.009, 0), '#1a1410', '#2e2218'),
+      part(new THREE.BoxGeometry(0.17, 0.045, 0.08).translate(-0.035, 0.04, 0), a, b),
+      part(new THREE.BoxGeometry(0.08, 0.025, 0.075).rotateZ(0.25).translate(0.1, 0.03, 0), a, b),
+    ]), 0.012, s),
+  },
   // ---- bulky
   {
     id: 'cone', name: 'Traffic cone', cls: 'bulky', weight: 0.3, mat: 'plastic',
@@ -162,7 +251,8 @@ export const TRASH_TYPES = TRASH_DEFS.map((t) => ({ ...t, volume: TRASH_CLASSES[
 // ------------------------------------------------------------------ FINDS
 // Eras, from most to least common on the foreshore.
 export const TIERS = {
-  everyday: { label: 'Victorian & everyday', color: '#9fb4a0' },
+  modern: { label: '20th century & undated', color: '#9ab0c4' },
+  everyday: { label: 'Victorian & later', color: '#9fb4a0' },
   georgian: { label: 'Georgian', color: '#d8b45a' },
   elizabethan: { label: 'Elizabethan', color: '#c4703a' },
   medieval: { label: 'Medieval', color: '#8f6fb0' },
@@ -195,6 +285,150 @@ export const FINDS = [
     mat: 'soft', build: () => merge([
       part(new THREE.BoxGeometry(0.11, 0.006, 0.011), '#c9bc9a', '#ece3cc'),
       part(new THREE.BoxGeometry(0.035, 0.008, 0.013).translate(0.07, 0, 0), '#c9bc9a', '#ece3cc'),
+    ]) },
+
+  // 20th century and undated: the commonest things on the foreshore
+  { id: 'sea-glass', tier: 'modern', w: 1.6, name: 'Sea glass', era: 'Undated',
+    text: 'Broken bottle glass tumbled smooth and frosted by the tides. Green and brown are common, cobalt blue much rarer.',
+    mat: 'seaglass', build: () => jitter(part(new THREE.IcosahedronGeometry(0.02, 0).scale(1.4, 0.55, 1), '#6f9a7f', '#b8dcc4'), 0.004, 31) },
+  { id: 'whelk', tier: 'modern', w: 1.2, name: 'Whelk shell', era: 'Undated',
+    text: 'Londoners ate whelks by the bowlful from riverside stalls, and the shells ended up in the river. The ridged spiral is a common whelk.',
+    mat: 'grain', build: () => jitter(merge([
+      part(new THREE.ConeGeometry(0.018, 0.05, 7, 3).rotateZ(Math.PI / 2.4), '#6f685e', '#a39a8a'),
+      part(new THREE.IcosahedronGeometry(0.016, 0).scale(1.2, 1, 1).translate(-0.016, -0.004, 0), '#6f685e', '#a39a8a'),
+    ]), 0.002, 33) },
+  { id: 'botanic', tier: 'modern', name: 'Botanic Garden sherd', era: '1972 onwards',
+    text: "A piece of Portmeirion's Botanic Garden tableware: flowers, leaves and the odd butterfly. First made in 1972 and still on dressers all over Britain.",
+    mat: 'botanic', build: () => jitter(part(new THREE.BoxGeometry(0.08, 0.007, 0.06), '#ffffff', '#ffffff', 0.13), 0.005, 35) },
+  { id: 'banded', tier: 'modern', name: 'Banded kitchenware sherd', era: '1920s onwards',
+    text: "Blue-and-white banded kitchenware, like T. G. Green's Cornishware, was a fixture of 20th-century kitchens.",
+    mat: 'banded', build: () => merge(shard(0.05, 0.05, 1.1).map((g) => part(g, '#ffffff', '#ffffff', 0.05))) },
+
+  // more Victorian and later finds
+  { id: 'flow-blue', tier: 'everyday', name: 'Flow blue sherd', era: 'c. 1840–1910',
+    text: 'The cobalt print was deliberately blurred in the kiln, giving a soft, inky look that was hugely fashionable in Victorian homes.',
+    mat: 'flowblue', build: () => jitter(part(new THREE.BoxGeometry(0.07, 0.008, 0.05), '#ffffff', '#ffffff', 0.12), 0.006, 37) },
+  { id: 'floral-print', tier: 'everyday', name: 'Printed floral sherd', era: 'c. 1840–1900',
+    text: 'Blue transfer-printed flowers. After Willow, patterns like Asiatic Pheasants were the most popular printed wares of the Victorian age.',
+    mat: 'floral', build: () => merge(shard(0.06, 0.05, 0.9).map((g) => part(g, '#ffffff', '#ffffff', 0.12))) },
+  { id: 'border-print', tier: 'everyday', name: 'Printed border sherd', era: 'Victorian',
+    text: 'A plate rim with a single-colour printed border: cheaper Staffordshire transfer ware made by the million.',
+    mat: 'border', build: () => jitter(part(new THREE.BoxGeometry(0.08, 0.008, 0.05), '#ffffff', '#ffffff', 0.12), 0.006, 39) },
+  { id: 'ironstone', tier: 'everyday', name: 'White ironstone sherd', era: 'Victorian',
+    text: 'Plain white ironstone with a moulded rim. Tough, cheap tableware made in huge quantities, often crazed and stained by the river.',
+    mat: 'glaze', build: () => merge(shard(0.06, 0.04, 1.0, 0.008).map((g) => part(g, '#d8d2c2', '#f4f1e8'))) },
+  { id: 'keiller', tier: 'everyday', name: 'Keiller marmalade jar sherd', era: 'c. 1870–1920',
+    text: 'James Keiller & Son of Dundee sold the first commercial marmalade. Their white stoneware jars, printed with prize medals, were on breakfast tables across the empire.',
+    mat: 'keiller', build: () => merge(shard(0.045, 0.07, 1.4, 0.007).map((g) => part(g, '#ffffff', '#ffffff', 0.1))) },
+  { id: 'jar-lid', tier: 'everyday', name: 'Stoneware jar lid', era: 'Late 1800s',
+    text: 'The lid of a cream stoneware pot, the kind that held potted meat, cream or ointment. The little knob is still on.',
+    mat: 'glaze', build: () => merge([
+      part(new THREE.CylinderGeometry(0.03, 0.033, 0.012, 12), '#c9bc98', '#eee4c8'),
+      part(new THREE.CylinderGeometry(0.022, 0.03, 0.01, 12).translate(0, 0.011, 0), '#d8ccaa', '#f2ead4'),
+      part(new THREE.CylinderGeometry(0.006, 0.008, 0.01, 8).translate(0, 0.02, 0), '#d8ccaa', '#f2ead4'),
+    ]) },
+  { id: 'london-stamp', tier: 'everyday', name: 'Stamped stoneware sherd', era: '1800s',
+    text: 'Impressed with a London pottery’s name. Lambeth potteries such as Doulton stamped their stoneware bottles and jars.',
+    mat: 'london', build: () => jitter(part(new THREE.BoxGeometry(0.07, 0.01, 0.05), '#ffffff', '#ffffff', 0.08), 0.005, 41) },
+  { id: 'atlas', tier: 'everyday', name: 'Lettered stoneware sherd', era: 'Late 1800s',
+    text: 'Brown salt-glazed stoneware with lettering around the shoulder, from a branded jar or bottle.',
+    mat: 'atlas', build: () => merge(shard(0.04, 0.05, 1.3, 0.008).map((g) => part(g, '#ffffff', '#ffffff', 0.09))) },
+  { id: 'majolica', tier: 'everyday', name: 'Majolica tile fragment', era: 'c. 1860–1910',
+    text: 'Moulded leaves under a glossy green glaze: Victorian majolica, made for fireplaces, porches and pub walls.',
+    mat: 'majolica', build: () => jitter(part(new THREE.BoxGeometry(0.06, 0.012, 0.055), '#ffffff', '#ffffff', 0.08), 0.004, 43) },
+  { id: 'green-tile', tier: 'everyday', name: 'Glazed wall tile', era: 'c. 1880–1930',
+    text: "A plain green glazed tile from a Victorian or Edwardian kitchen, butcher's shop or Underground station.",
+    mat: 'glaze', build: () => jitter(part(new THREE.BoxGeometry(0.05, 0.01, 0.045), '#3f8a5a', '#6fbf8a'), 0.004, 45) },
+  { id: 'cobalt-glass', tier: 'everyday', name: 'Cobalt blue glass', era: 'c. 1860–1930',
+    text: 'Cobalt blue usually meant poison or medicine: bottles were coloured, and often ribbed, so you could tell them apart in the dark.',
+    mat: 'glass', build: () => jitter(part(new THREE.IcosahedronGeometry(0.018, 0).scale(1.3, 0.5, 1), '#14246a', '#2f4fb8'), 0.004, 47) },
+  { id: 'bottle-base', tier: 'everyday', name: 'Glass bottle base', era: 'Victorian',
+    text: 'The thick, uneven base of a hand-finished bottle with a push-up in the middle, frosted by the river’s grit.',
+    mat: 'seaglass', build: () => merge([
+      part(new THREE.CylinderGeometry(0.03, 0.032, 0.02, 12), '#3f8a78', '#7fc4b0'),
+      part(new THREE.CylinderGeometry(0.012, 0.024, 0.012, 10).translate(0, 0.012, 0), '#3f8a78', '#8fd0bc'),
+    ]) },
+  { id: 'bottle-neck', tier: 'everyday', name: 'Bottle neck', era: 'Victorian',
+    text: 'A neck with an applied lip, finished by hand before machine-made bottles took over around 1910.',
+    mat: 'seaglass', build: () => lay(merge([
+      part(new THREE.CylinderGeometry(0.012, 0.016, 0.05, 10), '#8a8f5a', '#c4c88f'),
+      part(new THREE.CylinderGeometry(0.016, 0.016, 0.01, 10).translate(0, 0.028, 0), '#8a8f5a', '#c4c88f'),
+    ])) },
+  { id: 'clay-marble', tier: 'everyday', name: 'Clay marble', era: 'c. 1850–1920',
+    text: 'Unglazed clay marbles were cheap enough for every child. Thousands were lost, and the river gives them back.',
+    mat: 'grain', build: () => part(new THREE.IcosahedronGeometry(0.009, 1), '#5a4a38', '#8a7458') },
+  { id: 'pepper-pot', tier: 'everyday', name: 'Pepper pot top', era: 'Victorian',
+    text: 'The pierced top of a treacle-glazed pepper or sugar shaker, broken off at the shoulder.',
+    mat: 'pepper', build: () => merge([
+      part(new THREE.CylinderGeometry(0.017, 0.02, 0.025, 10), '#ffffff', '#ffffff', 0.04),
+      part(new THREE.CylinderGeometry(0.0, 0.017, 0.008, 10).translate(0, 0.016, 0), '#ffffff', '#ffffff', 0.04),
+    ]) },
+  { id: 'ink-bottle', tier: 'everyday', name: 'Ink bottle fragment', era: 'c. 1850–1920',
+    text: 'The neck and shoulder of a squat stoneware ink bottle. Schools, offices and shipping clerks got through them by the crate.',
+    mat: 'glaze', build: () => merge([
+      part(new THREE.CylinderGeometry(0.022, 0.026, 0.035, 12), '#8a6a3a', '#c4a46a'),
+      part(new THREE.TorusGeometry(0.01, 0.005, 5, 10).rotateX(Math.PI / 2).translate(0, 0.02, 0), '#8a6a3a', '#c4a46a'),
+    ]) },
+
+  // rare complete (or nearly complete) versions of everyday finds
+  { id: 'whole-keiller', tier: 'everyday', complete: true, w: 0.07, name: 'Complete Keiller marmalade jar', era: 'c. 1870–1920',
+    text: 'A whole Keiller jar, printed label and all, that somehow survived a century in the Thames without a crack.',
+    mat: 'keiller', build: () => merge([
+      part(new THREE.CylinderGeometry(0.038, 0.04, 0.1, 14, 1, true), '#ffffff', '#ffffff', 0.11),
+      part(new THREE.CylinderGeometry(0.04, 0.04, 0.004, 14).translate(0, -0.05, 0), '#d8d2c4', '#f3f1ea', 0.2),
+      part(new THREE.TorusGeometry(0.036, 0.004, 4, 14).rotateX(Math.PI / 2).translate(0, 0.05, 0), '#d8d2c4', '#f3f1ea', 0.2),
+    ]) },
+  { id: 'whole-jar', tier: 'everyday', complete: true, w: 0.06, name: 'Potted-meat jar with its lid', era: 'Late 1800s',
+    text: 'A cream stoneware pot with its lid still in place. Pots like this held potted shrimps, bloater paste and beef.',
+    mat: 'glaze', build: () => merge([
+      part(new THREE.CylinderGeometry(0.03, 0.028, 0.045, 12), '#c9bc98', '#eee4c8'),
+      part(new THREE.CylinderGeometry(0.031, 0.033, 0.01, 12).translate(0, 0.027, 0), '#d8ccaa', '#f2ead4'),
+      part(new THREE.CylinderGeometry(0.006, 0.008, 0.009, 8).translate(0, 0.036, 0), '#d8ccaa', '#f2ead4'),
+    ]) },
+  { id: 'whole-ink', tier: 'everyday', complete: true, w: 0.08, name: 'Complete stoneware ink bottle', era: 'c. 1850–1920',
+    text: 'A whole ink bottle, neck and all. Its owner probably tossed it in the river once the ink ran dry.',
+    mat: 'glaze', build: () => merge([
+      part(new THREE.CylinderGeometry(0.024, 0.027, 0.05, 12), '#8a6a3a', '#c4a46a'),
+      part(new THREE.CylinderGeometry(0.009, 0.022, 0.014, 12).translate(0, 0.032, 0), '#8a6a3a', '#c4a46a'),
+      part(new THREE.CylinderGeometry(0.01, 0.01, 0.008, 10).translate(0, 0.043, 0), '#8a6a3a', '#c4a46a'),
+    ]) },
+  { id: 'whole-bottle', tier: 'everyday', complete: true, w: 0.06, name: 'Complete glass bottle', era: 'Victorian',
+    text: 'An unbroken hand-finished bottle, frosted all over by the river. Whole bottles turn up after storms scour the foreshore.',
+    mat: 'seaglass', build: () => lay(merge([
+      part(new THREE.CylinderGeometry(0.03, 0.032, 0.11, 12), '#3f8a78', '#7fc4b0'),
+      part(new THREE.CylinderGeometry(0.012, 0.03, 0.03, 12).translate(0, 0.07, 0), '#3f8a78', '#7fc4b0'),
+      part(new THREE.CylinderGeometry(0.012, 0.012, 0.035, 10).translate(0, 0.1, 0), '#3f8a78', '#8fd0bc'),
+      part(new THREE.CylinderGeometry(0.015, 0.015, 0.008, 10).translate(0, 0.118, 0), '#3f8a78', '#8fd0bc'),
+    ])) },
+  { id: 'whole-poison', tier: 'everyday', complete: true, w: 0.05, name: 'Complete poison bottle', era: 'c. 1870–1930',
+    text: 'A small cobalt blue bottle with ribbed sides, so you could tell it was poison by touch in the dark. Intact, cork long gone.',
+    mat: 'glass', build: () => lay(merge([
+      part(new THREE.CylinderGeometry(0.02, 0.022, 0.06, 6), '#14246a', '#2f4fb8'),
+      part(new THREE.CylinderGeometry(0.008, 0.02, 0.016, 8).translate(0, 0.038, 0), '#14246a', '#2f4fb8'),
+      part(new THREE.CylinderGeometry(0.009, 0.009, 0.012, 8).translate(0, 0.052, 0), '#14246a', '#2f4fb8'),
+    ])) },
+  { id: 'whole-pepper', tier: 'everyday', complete: true, w: 0.06, name: 'Complete pepper pot', era: 'Victorian',
+    text: 'A treacle-glazed pepper pot, whole from its pierced top to its foot.',
+    mat: 'pepper', build: () => merge([
+      part(new THREE.CylinderGeometry(0.018, 0.024, 0.06, 10), '#ffffff', '#ffffff', 0.04),
+      part(new THREE.CylinderGeometry(0.0, 0.018, 0.01, 10).translate(0, 0.035, 0), '#ffffff', '#ffffff', 0.04),
+      part(new THREE.CylinderGeometry(0.026, 0.026, 0.006, 10).translate(0, -0.03, 0), '#ffffff', '#ffffff', 0.04),
+    ]) },
+  { id: 'whole-majolica', tier: 'everyday', complete: true, w: 0.05, name: 'Intact majolica tile', era: 'c. 1860–1910',
+    text: 'A whole Victorian majolica tile, its moulded scrolls and glossy green glaze still bright.',
+    mat: 'majolica', build: () => part(new THREE.BoxGeometry(0.15, 0.012, 0.15), '#ffffff', '#ffffff', 0.15) },
+  { id: 'whole-willow', tier: 'everyday', complete: true, w: 0.04, name: 'Willow pattern saucer', era: 'Victorian',
+    text: 'A complete blue-and-white Willow pattern saucer: chipped on the rim, but whole. They were made by the million, yet a whole one is a lucky find.',
+    mat: 'blueware', build: () => merge([
+      part(new THREE.CylinderGeometry(0.065, 0.05, 0.012, 20), '#ffffff', '#ffffff', 0.14),
+      part(new THREE.CylinderGeometry(0.03, 0.03, 0.004, 14).translate(0, -0.008, 0), '#ffffff', '#ffffff', 0.14),
+    ]) },
+  { id: 'whole-atlas', tier: 'everyday', complete: true, w: 0.05, name: 'Complete lettered stoneware jar', era: 'Late 1800s',
+    text: 'A whole brown salt-glazed jar with its lettering intact around the shoulder.',
+    mat: 'atlas', build: () => merge([
+      part(new THREE.CylinderGeometry(0.035, 0.038, 0.08, 14, 1, true), '#ffffff', '#ffffff', 0.09),
+      part(new THREE.CylinderGeometry(0.038, 0.038, 0.004, 14).translate(0, -0.04, 0), '#ffffff', '#ffffff', 0.09),
+      part(new THREE.TorusGeometry(0.033, 0.005, 4, 14).rotateX(Math.PI / 2).translate(0, 0.04, 0), '#ffffff', '#ffffff', 0.09),
     ]) },
 
   // Georgian

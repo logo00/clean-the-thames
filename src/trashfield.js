@@ -9,7 +9,7 @@ import { toWorld, bankAt } from './river.js';
 const PER_METRE = 0.95; // trash pieces per metre of bank
 // Small things (light litter, plastic bits, cans) only show up once you're close to them.
 export const SMALL_SEEN_AT = 5;
-const SMALL = new Set(['paper', 'bit', 'can']);
+const SMALL = new Set(['paper', 'bit', 'can', 'object']);
 
 export function createTrashField(scene, { isBlocked = () => false, level = () => 0 } = {}) {
   const group = new THREE.Group();

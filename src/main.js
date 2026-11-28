@@ -3,7 +3,7 @@ import { createWaterMaterial } from './water.js';
 import { buildPlayer, SKIN_TONES, HAIR_COLOURS, BODIES, DEFAULT_LOOK } from './player.js';
 import { createLookPreview } from './preview.js';
 import { createControls } from './controls.js';
-import { createOrbitCamera } from './camera.js';
+import { createOrbitCamera, PRESETS as VIEWS } from './camera.js';
 import { createTrashField } from './trashfield.js';
 import { createTargeting, REACH } from './interact.js';
 import { createUI } from './ui.js';
@@ -14,6 +14,7 @@ import { createMap, describePosition } from './map.js';
 import { RIVER, toWorld, bankAt, frameAt } from './river.js';
 import { groundHeight, mudAt } from './terrain.js';
 import { createTide } from './tide.js';
+import { createWeather } from './weather.js';
 import { createAudio } from './audio.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
@@ -44,7 +45,8 @@ scene.background = new THREE.Color(HORIZON);
 }
 
 // Lighting: soft sky fill plus a low sun from the south-west.
-scene.add(new THREE.HemisphereLight('#dfe6ea', '#5b5446', 1.4));
+const hemi = new THREE.HemisphereLight('#dfe6ea', '#5b5446', 1.4);
+scene.add(hemi);
 const sun = new THREE.DirectionalLight('#fff2dc', 2.1);
 sun.castShadow = true;
 sun.shadow.mapSize.set(quality.shadowMap, quality.shadowMap);
@@ -55,6 +57,10 @@ const SUN_OFFSET = new THREE.Vector3(-25, 40, 35);
 
 // ---------------------------------------------------------------- world
 const tide = createTide();
+const weather = createWeather(scene, {
+  sky: scene.userData.sky, sun, hemi, fog: scene.fog,
+  onChange: (st) => { if (st === 2) ui.toast('A spot of drizzle…'); },
+});
 const audio = createAudio();
 const water = createWaterMaterial({ pixel: 0.4, level: tide.level });
 const progress = loadProgress();
@@ -434,7 +440,8 @@ function tick() {
     state.stepDist = 0;
     if (fNow) audio.step(mudAt(fNow.s, fNow.w, fNow.side) > 0.5 || fNow.h < tide.level + 0.3);
   }
-  if (fNow) audio.update(dt, Math.max(0, Math.min(1, 1 - (fNow.h - tide.level) / 1.5)));
+  weather.update(dt, time, camera.position);
+  if (fNow) audio.update(dt, Math.max(0, Math.min(1, 1 - (fNow.h - tide.level) / 1.5)), weather.rain);
   updateTideGauge();
 
   emptyBagIfAtBin(time);
@@ -483,6 +490,20 @@ function tick() {
 }
 
 const whereEl = document.getElementById('where');
+
+// preset views: keys 1-4, or the View button on touch screens
+let viewIndex = 0;
+function setView(n) {
+  viewIndex = n;
+  orbit.preset(n, state.heading);
+  ui.toast(`View ${n + 1}: ${VIEWS[n].name}`);
+}
+window.addEventListener('keydown', (e) => {
+  if (modalOpen()) return;
+  const m = /^(Digit|Numpad)([1-4])$/.exec(e.code);
+  if (m) setView(Number(m[2]) - 1);
+});
+document.getElementById('btn-view').addEventListener('click', () => setView((viewIndex + 1) % VIEWS.length));
 const tLabel = document.getElementById('target-label');
 const tName = document.getElementById('tl-name');
 const tKind = document.getElementById('tl-kind');
@@ -522,7 +543,7 @@ function updateTideGauge() {
   lastGauge = now;
   tideFill.style.width = `${(tide.fraction * 100).toFixed(0)}%`;
   const mins = Math.max(1, Math.round(tide.untilTurn / 60));
-  tideText.textContent = tide.falling ? `going out · low in ${mins} min` : `coming in · high in ${mins} min`;
+  tideText.textContent = (tide.falling ? `going out · low in ${mins} min` : `coming in · high in ${mins} min`) + ` · ${weather.label}`;
 }
 
 // settings panel: sound and quality
@@ -561,4 +582,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather };

@@ -18,15 +18,17 @@ export function findChance(totalTrash) {
  */
 export function rollFind(totalTrash, rand = Math.random, regionBias = {}) {
   const luck = Math.log1p(totalTrash);
-  // Older = rarer. Weights are shared across the finds in each era.
+  // Older = rarer, and anything from before the mid-1800s is genuinely rare.
+  // Each find carries its era's weight (times its own `w`, default 1).
   const tierWeight = {
+    modern: 1,
     everyday: 1,
-    georgian: 0.14 + 0.035 * luck,
-    elizabethan: (0.008 + 0.01 * luck) * (regionBias.elizabethan ?? 1),
-    medieval: (0.005 + 0.007 * luck) * (regionBias.medieval ?? 1),
-    roman: (0.002 + 0.004 * luck) * (regionBias.roman ?? 1),
+    georgian: 0.035 + 0.01 * luck,
+    elizabethan: (0.004 + 0.005 * luck) * (regionBias.elizabethan ?? 1),
+    medieval: (0.0025 + 0.0035 * luck) * (regionBias.medieval ?? 1),
+    roman: (0.001 + 0.002 * luck) * (regionBias.roman ?? 1),
   };
-  const weighted = FINDS.map((f) => [f, tierWeight[f.tier]]);
+  const weighted = FINDS.map((f) => [f, tierWeight[f.tier] * (f.w ?? 1)]);
   const total = weighted.reduce((s, [, w]) => s + w, 0);
   let r = rand() * total;
   for (const [f, w] of weighted) {

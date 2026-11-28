@@ -1,5 +1,6 @@
 // All sound is synthesised with the Web Audio API: no audio files.
-// Ambience: lapping water (louder near the edge), a low city hum, occasional gulls.
+// Ambience: a faint river murmur, the occasional gentle wash of a wave (more likely near the
+// water's edge), a low city hum, gulls, and soft rain when it drizzles.
 // Effects: footsteps (crunchy on gravel, squelchy on mud), pickups, finds, the bin.
 const MUTE_KEY = 'clean-the-thames:muted';
 
@@ -8,6 +9,8 @@ export function createAudio() {
   let muted = false;
   try { muted = localStorage.getItem(MUTE_KEY) === '1'; } catch { /* ignore */ }
   let nextGull = 6;
+  let nextWave = 10;
+  let rainGain = null;
 
   function noiseBuffer() {
     const len = ctx.sampleRate * 2;
@@ -38,13 +41,13 @@ export function createAudio() {
     const wf = ctx.createBiquadFilter();
     wf.type = 'bandpass'; wf.frequency.value = 520; wf.Q.value = 0.6;
     waterGain = ctx.createGain();
-    waterGain.gain.value = 0.05;
+    waterGain.gain.value = 0.012;
     const swell = ctx.createGain();
     swell.gain.value = 0.5;
     const lfo = ctx.createOscillator();
     lfo.frequency.value = 0.16;
     const lfoAmt = ctx.createGain();
-    lfoAmt.gain.value = 0.45;
+    lfoAmt.gain.value = 0.2;
     lfo.connect(lfoAmt).connect(swell.gain);
     lfo.start();
     loopNoise().connect(wf).connect(swell).connect(waterGain).connect(master);
@@ -55,6 +58,13 @@ export function createAudio() {
     const hg = ctx.createGain();
     hg.gain.value = 0.07;
     loopNoise().connect(hf).connect(hg).connect(master);
+
+    // soft rain patter, silent until it drizzles
+    const rf = ctx.createBiquadFilter();
+    rf.type = 'highpass'; rf.frequency.value = 2500;
+    rainGain = ctx.createGain();
+    rainGain.gain.value = 0;
+    loopNoise().connect(rf).connect(rainGain).connect(master);
   }
   // browsers only allow sound after the player interacts
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, start, { once: false, passive: true });
@@ -94,6 +104,24 @@ export function createAudio() {
     o.stop(t + dur + 0.05);
   }
 
+  /** One slow wash of a wave up the beach and back. */
+  function wave(level) {
+    const src = ctx.createBufferSource();
+    src.buffer = noiseBuf;
+    const f = ctx.createBiquadFilter();
+    f.type = 'lowpass';
+    const t = now();
+    f.frequency.setValueAtTime(400, t);
+    f.frequency.linearRampToValueAtTime(1400, t + 1.1);
+    f.frequency.linearRampToValueAtTime(300, t + 3.2);
+    const g = ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(level, t + 1.1);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 3.4);
+    src.connect(f).connect(g).connect(master);
+    src.start(t, Math.random() * 1.5, 3.6);
+  }
+
   function gull() {
     const pan = Math.random() * 1.6 - 0.8;
     const calls = 2 + Math.floor(Math.random() * 3);
@@ -110,10 +138,19 @@ export function createAudio() {
       try { localStorage.setItem(MUTE_KEY, m ? '1' : '0'); } catch { /* ignore */ }
       if (master) master.gain.value = m ? 0 : 0.8;
     },
-    /** Per frame: how close the water's edge is (0..1) sets the lapping volume; gulls now and then. */
-    update(dt, nearWater) {
+    /**
+     * Per frame. nearWater (0..1): how close the water's edge is. rain (0..1): drizzle strength.
+     * Waves are occasional: every 15–40 s, and only really audible near the edge.
+     */
+    update(dt, nearWater, rain = 0) {
       if (!ctx) return;
-      waterGain.gain.setTargetAtTime(0.04 + 0.16 * nearWater, now(), 0.5);
+      waterGain.gain.setTargetAtTime(0.006 + 0.012 * nearWater, now(), 0.8);
+      if (rainGain) rainGain.gain.setTargetAtTime(rain * 0.05, now(), 1.5);
+      nextWave -= dt;
+      if (nextWave <= 0) {
+        if (nearWater > 0.15) wave(0.02 + 0.07 * nearWater);
+        nextWave = 15 + Math.random() * 25;
+      }
       nextGull -= dt;
       if (nextGull <= 0) { gull(); nextGull = 8 + Math.random() * 20; }
     },

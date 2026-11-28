@@ -1,11 +1,20 @@
 // Orbit camera that follows the mudlark.
-// Desktop: right-drag (or middle-drag) to orbit, wheel to zoom, Q/E to turn, R/F to tilt, C to reset.
+// Desktop: right-drag (or middle-drag) to orbit, wheel to zoom, Q/E or PageUp/PageDown to turn,
+// R/F to tilt, C to reset, 1–4 to snap to preset views behind the mudlark.
 //   (Left mouse is kept free for targeting trash in milestone 2.)
 // Touch: drag anywhere outside the control stick to orbit, pinch to zoom.
 // The camera is pulled in if a wall or parapet would block the view of the player.
 import * as THREE from 'three';
 
 const DEFAULTS = { yaw: 0, pitch: THREE.MathUtils.degToRad(42), dist: 13 };
+const deg = THREE.MathUtils.degToRad;
+/** Preset views on keys 1–4 (and the View button): all directly behind the mudlark's back. */
+export const PRESETS = [
+  { name: 'Standard', pitch: deg(32), dist: 9 },
+  { name: 'Over the shoulder', pitch: deg(14), dist: 3.6 },
+  { name: 'High behind', pitch: deg(58), dist: 15 },
+  { name: 'Far behind', pitch: deg(22), dist: 32 },
+];
 const LIMITS = {
   pitchMin: THREE.MathUtils.degToRad(8),
   pitchMax: THREE.MathUtils.degToRad(82),
@@ -90,13 +99,14 @@ export function createOrbitCamera({ camera, canvas, stick, blockers = [], ground
   // ----- Keys -----
   window.addEventListener('keydown', (e) => {
     keys.add(e.code);
+    if (e.code === 'PageUp' || e.code === 'PageDown') e.preventDefault();
     if (e.code === 'KeyC') Object.assign(target, DEFAULTS);
   });
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
 
   function update(dt, playerPos, snap = false) {
-    const turn = (keys.has('KeyQ') ? 1 : 0) - (keys.has('KeyE') ? 1 : 0);
+    const turn = (keys.has('KeyQ') || keys.has('PageUp') ? 1 : 0) - (keys.has('KeyE') || keys.has('PageDown') ? 1 : 0);
     const tilt = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') ? 1 : 0);
     target.yaw += turn * dt * 1.8;
     target.pitch += tilt * dt * 1.0;
@@ -141,6 +151,18 @@ export function createOrbitCamera({ camera, canvas, stick, blockers = [], ground
   return {
     update,
     reset: () => Object.assign(target, DEFAULTS),
+    /**
+     * Snap to preset view n (0-based), behind a mudlark facing `heading`
+     * (the walking direction, as used by the player model: forward = (sin h, cos h)).
+     */
+    preset(n, heading) {
+      const p = PRESETS[n];
+      if (!p) return;
+      target.pitch = cur.pitch = p.pitch;
+      target.dist = cur.dist = p.dist;
+      // camera sits opposite the way the mudlark faces
+      target.yaw = cur.yaw = Math.atan2(Math.sin(heading), Math.cos(heading));
+    },
     /** Point the camera from (dx, dz) — a horizontal direction from the player to the camera. */
     lookFrom(dx, dz, snap = false) {
       target.yaw = Math.atan2(-dx, -dz);
