@@ -2,7 +2,11 @@
 <html lang="en">
   <head>
     <meta charset="UTF-8" />
-    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+    <meta name="theme-color" content="#1c252c" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="description" content="Walk the Thames foreshore from Putney to Tower Bridge, clear the litter and uncover finds from Roman, Medieval, Elizabethan and Georgian London." />
     <title>Clean the Thames</title>
     <link rel="stylesheet" href="/src/style.css" />
   </head>
@@ -10,7 +14,7 @@
     <canvas id="game"></canvas>
 
     <div id="hud">
-      <div class="hud-title">Clean the Thames</div>
+      <button class="hud-title" id="hud-toggle" type="button" aria-expanded="true">Clean the Thames <span class="chev">▾</span></button>
       <div class="bag-row">
         <span class="label">Bag</span>
         <div class="bar"><div id="bag-fill"></div></div>
@@ -35,6 +39,32 @@
       <button id="btn-cabinet" class="ui-btn" type="button">Finds cabinet</button>
     </div>
     <div id="loading">Loading the river…</div>
+
+    <div id="title" class="modal" role="dialog" aria-modal="true" aria-labelledby="title-h">
+      <div class="panel title-panel">
+        <h1 id="title-h">Clean the Thames</h1>
+        <div class="title-sub">Mudlarking from Putney Bridge to Tower Bridge</div>
+        <div class="title-stats" id="title-stats"></div>
+        <div class="chooser">
+          <canvas id="look-preview" aria-label="Your mudlark"></canvas>
+          <div class="look-options">
+            <div class="look-row"><span class="look-label">Character</span><div class="seg" id="look-body" role="radiogroup" aria-label="Character"></div></div>
+            <div class="look-row"><span class="look-label">Skin</span><div class="swatches" id="look-skin" role="radiogroup" aria-label="Skin tone"></div></div>
+            <div class="look-row"><span class="look-label">Hair</span><div class="swatches" id="look-hair" role="radiogroup" aria-label="Hair colour"></div></div>
+          </div>
+        </div>
+        <ul class="howto">
+          <li><b>Walk the foreshore</b> <span class="keys-hint">with WASD or the arrow keys (Shift to run). Right-drag to look around, scroll to zoom.</span><span class="touch-hint">with the stick. Drag anywhere else to look around, pinch to zoom.</span></li>
+          <li><b>Pick up litter</b> <span class="keys-hint">by clicking it, or press Space for the nearest.</span><span class="touch-hint">by tapping it, or press Pick up.</span> Small bits only show up when you're within a few metres.</li>
+          <li><b>Empty your bag</b> at a green BAG DROP bin at the bottom of any river stairs or slipway. It holds 200: wrappers take 1, plastic bits and cans 2, bottles 8.</li>
+          <li><b>Watch for a glint.</b> The more you clear, the likelier something old turns up: Georgian, Elizabethan, Medieval, even Roman.</li>
+          <li><b>Mind the tide.</b> Low water uncovers the best ground; when it turns, it will push you back up the beach.</li>
+          <li><b>Map</b> <span class="keys-hint">(M)</span> to travel between access points, <b>Finds cabinet</b> <span class="keys-hint">(I)</span> to see your collection.</li>
+        </ul>
+        <button class="ui-btn primary big" id="title-start" type="button">Start mudlarking</button>
+        <div class="title-note">Leave biodegradable things and big scrap where they lie. Map data © OpenStreetMap contributors.</div>
+      </div>
+    </div>
     <div id="settings" class="hidden">
       <div class="set-row">
         <span>Sound</span>
@@ -49,6 +79,7 @@
         </div>
       </div>
       <div class="set-note" id="set-note"></div>
+      <button class="ui-btn small wide" id="set-help" type="button">How to play</button>
       <div class="set-note">Map data © OpenStreetMap contributors</div>
     </div>
     <button id="btn-pickup" class="ui-btn" type="button" disabled>Pick up</button>
@@ -84,7 +115,14 @@
           <h2>The Thames: Putney to Tower Bridge</h2>
           <button class="ui-btn" id="map-close" type="button">Close</button>
         </div>
-        <div id="map-svg"></div>
+        <div id="map-svg">
+          <div class="map-zoom">
+            <button class="ui-btn small" id="map-zin" type="button" aria-label="Zoom in">+</button>
+            <button class="ui-btn small" id="map-zout" type="button" aria-label="Zoom out">−</button>
+            <button class="ui-btn small" id="map-me" type="button">Me</button>
+            <button class="ui-btn small" id="map-all" type="button">All</button>
+          </div>
+        </div>
         <div class="map-info" id="map-info"></div>
         <div class="map-credit">River, bridge, building, park and tree data © OpenStreetMap contributors (ODbL)</div>
       </div>

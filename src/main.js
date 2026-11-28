@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { createWaterMaterial } from './water.js';
-import { buildPlayer } from './player.js';
+import { buildPlayer, SKIN_TONES, HAIR_COLOURS, BODIES, DEFAULT_LOOK } from './player.js';
+import { createLookPreview } from './preview.js';
 import { createControls } from './controls.js';
 import { createOrbitCamera } from './camera.js';
 import { createTrashField } from './trashfield.js';
@@ -61,7 +62,8 @@ const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...
 const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
 const city = createCity(scene, { loadR: quality.loadR });
 const landmarks = buildLandmarks(scene);
-const player = buildPlayer(scene);
+const look = { ...DEFAULT_LOOK, ...(progress.look || {}) };
+const player = buildPlayer(scene, look);
 const controls = createControls({
   stick: document.getElementById('stick'),
   knob: document.getElementById('stick-knob'),
@@ -88,7 +90,80 @@ const LANDMARKS = {
 
 const ui = createUI();
 const map = createMap({ onTravel: travelTo });
-const modalOpen = () => ui.modalOpen || map.open;
+// title screen / how to play: shown on every visit, reopened from settings
+const titleEl = document.getElementById('title');
+const titleOpen = () => !titleEl.classList.contains('hidden');
+const modalOpen = () => ui.modalOpen || map.open || titleOpen();
+function showTitle() {
+  const found = Object.keys(progress.found).length;
+  const startBtn = document.getElementById('title-start');
+  const stats = document.getElementById('title-stats');
+  if (progress.totalTrash > 0) {
+    startBtn.textContent = 'Carry on mudlarking';
+    stats.textContent = `So far: ${progress.totalTrash} pieces of litter cleared, ${found} find${found === 1 ? '' : 's'} in your cabinet.`;
+  } else {
+    startBtn.textContent = 'Start mudlarking';
+    stats.textContent = '';
+  }
+  titleEl.classList.remove('hidden');
+  renderChooser();
+  lookPreview.show(look);
+  titleEl.querySelector('.panel').scrollTop = 0;
+  startBtn.focus({ preventScroll: true });
+}
+// character chooser: skin tone, Woman / Man / Other (non-gendered), hair colour
+const lookPreview = createLookPreview(document.getElementById('look-preview'));
+function setLook(change) {
+  Object.assign(look, change);
+  progress.look = { ...look };
+  saveProgress(progress);
+  player.setLook(look);
+  lookPreview.show(look);
+  renderChooser();
+}
+function renderChooser() {
+  const bodyEl = document.getElementById('look-body');
+  bodyEl.innerHTML = '';
+  for (const b of BODIES) {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.textContent = b.label;
+    btn.setAttribute('role', 'radio');
+    btn.setAttribute('aria-checked', String(look.body === b.id));
+    btn.classList.toggle('on', look.body === b.id);
+    btn.addEventListener('click', () => setLook({ body: b.id }));
+    bodyEl.appendChild(btn);
+  }
+  for (const [id, list, key, label] of [['look-skin', SKIN_TONES, 'skin', 'Skin tone'], ['look-hair', HAIR_COLOURS, 'hair', 'Hair colour']]) {
+    const el = document.getElementById(id);
+    el.innerHTML = '';
+    list.forEach((hex, i) => {
+      const sw = document.createElement('button');
+      sw.type = 'button';
+      sw.className = 'swatch';
+      sw.style.background = hex;
+      sw.setAttribute('role', 'radio');
+      sw.setAttribute('aria-label', `${label} ${i + 1}`);
+      sw.setAttribute('aria-checked', String(look[key] === hex));
+      sw.addEventListener('click', () => setLook({ [key]: hex }));
+      el.appendChild(sw);
+    });
+  }
+}
+document.getElementById('title-start').addEventListener('click', () => {
+  titleEl.classList.add('hidden');
+  lookPreview.stop();
+  progress.look = { ...look };
+  saveProgress(progress);
+});
+document.getElementById('set-help').addEventListener('click', () => { document.getElementById('settings').classList.add('hidden'); showTitle(); });
+document.getElementById('hud-toggle').addEventListener('click', (e) => {
+  const hud = document.getElementById('hud');
+  hud.classList.toggle('collapsed');
+  e.currentTarget.setAttribute('aria-expanded', String(!hud.classList.contains('collapsed')));
+});
+if (window.matchMedia('(max-height: 500px)').matches) document.getElementById('hud').classList.add('collapsed');
+showTitle();
 const targeting = createTargeting({ camera, canvas, field: trash, isTouch, onPick: requestPickup });
 scene.add(targeting.ring);
 
@@ -272,9 +347,28 @@ function tryMove(dx, dz, step) {
   return false;
 }
 
+// On "Auto" quality, if the game is struggling, step detail down: resolution first, then shadows.
+const perf = { t: 0, frames: 0, step: 0 };
+function watchPerformance(rawDt) {
+  if (!quality.auto || document.hidden || modalOpen()) { perf.t = 0; perf.frames = 0; return; }
+  perf.t += rawDt;
+  perf.frames++;
+  if (perf.t < 5) return;
+  const fps = perf.frames / perf.t;
+  perf.t = 0; perf.frames = 0;
+  if (fps >= 26 || perf.step >= 2) return;
+  perf.step++;
+  if (perf.step === 1) renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1));
+  else { renderer.shadowMap.enabled = false; scene.traverse((o) => { if (o.material) o.material.needsUpdate = true; }); }
+  resize();
+  if (perf.step === 1) ui.toast('Lowered graphics detail to keep things smooth (change it in ⚙)');
+}
+
 function tick() {
-  const dt = Math.min(clock.getDelta(), 0.05);
+  const rawDt = clock.getDelta();
+  const dt = Math.min(rawDt, 0.05);
   const time = clock.elapsedTime;
+  watchPerformance(rawDt);
   tide.update(dt);
   water.setLevel(tide.level);
 
@@ -464,7 +558,6 @@ requestAnimationFrame(() => {
   showLoading(false);
   clock.getDelta();
   requestAnimationFrame(tick);
-  setTimeout(() => ui.toast('Pick up trash to fill your bag, then empty it at a BAG DROP bin'), 600);
 });
 
 // Handy for debugging in the browser console.

@@ -31,6 +31,7 @@ export function createTargeting({ camera, canvas, field, isTouch, onPick }) {
     let best = null;
     let bestScore = Infinity;
     for (const it of field.items) {
+      if (!it.mesh.visible) continue; // can't aim at what you can't see yet
       tmp.copy(it.mesh.position).sub(origin);
       const along = tmp.dot(direction);
       if (along < 0 || along > 60) continue;
@@ -81,7 +82,7 @@ export function createTargeting({ camera, canvas, field, isTouch, onPick }) {
       if (mouseInside && lastMouse && !isTouch()) hovered = pickAt(lastMouse.x, lastMouse.y, 0.4);
       canvas.classList.toggle('over-item', !!hovered);
       const autoRadius = isTouch() ? 5 : REACH;
-      current = hovered || field.nearest(playerPos.x, playerPos.z, autoRadius);
+      current = hovered || field.nearest(playerPos.x, playerPos.z, autoRadius, (it) => it.mesh.visible);
 
       if (current) {
         const d = Math.hypot(current.x - playerPos.x, current.z - playerPos.z);

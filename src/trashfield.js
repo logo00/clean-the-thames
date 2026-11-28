@@ -7,6 +7,9 @@ import { groundHeight, wrackLineW, mudAt } from './terrain.js';
 import { toWorld, bankAt } from './river.js';
 
 const PER_METRE = 0.95; // trash pieces per metre of bank
+// Small things (light litter, plastic bits, cans) only show up once you're close to them.
+export const SMALL_SEEN_AT = 5;
+const SMALL = new Set(['paper', 'bit', 'can']);
 
 export function createTrashField(scene, { isBlocked = () => false, level = () => 0 } = {}) {
   const group = new THREE.Group();
@@ -66,7 +69,9 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
     const mesh = trashMesh(type, variant);
     mesh.rotation.y = rand() * Math.PI * 2;
     group.add(mesh);
-    return addItem({ kind: 'trash', type, variant, mesh }, spot.s, spot.w, c.side, key);
+    const item = addItem({ kind: 'trash', type, variant, mesh, small: SMALL.has(type.cls) }, spot.s, spot.w, c.side, key);
+    if (item.small) { mesh.visible = false; mesh.scale.setScalar(0.001); }
+    return item;
   }
 
   function spawnFind(s, w, side, key, find) {
@@ -144,6 +149,13 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
         for (let i = items.length - 1; i >= 0; i--) if (items[i].h < lvl - 0.08) remove(items[i]);
       }
       for (const it of items) {
+        if (it.small) {
+          // fade in over the last half metre so they don't pop
+          const d = Math.hypot(it.x - playerPos.x, it.z - playerPos.z);
+          const k = Math.max(0, Math.min(1, (SMALL_SEEN_AT + 0.25 - d) / 0.5));
+          it.mesh.visible = k > 0;
+          it.mesh.scale.setScalar(Math.max(0.001, k));
+        }
         if (it.glint) {
           it.glint.rotation.y = time * 2.5;
           it.glint.position.y = it.baseY + Math.sin(time * 3 + it.id) * 0.06;
