@@ -99,7 +99,8 @@ html, body {
 .map-stairs { cursor: pointer; }
 .map-stairs circle, .map-stairs rect { fill: #2f7046; stroke: #f1ece2; stroke-width: 16; }
 .map-stairs text { fill: #f1ece2; font-size: 78px; font-weight: 600; paint-order: stroke; stroke: #1c252c; stroke-width: 18px; }
-.map-stairs:hover circle, .map-stairs:focus circle, .map-stairs:hover rect, .map-stairs:focus rect { fill: #e8cf3a; }
+.map-stairs.hot circle, .map-stairs:focus circle, .map-stairs.hot rect, .map-stairs:focus rect { fill: #e8cf3a; }
+.map-stairs.hot text { fill: #ffe680; }
 .map-you { fill: #e8573a; stroke: #fff; stroke-width: 22; }
 .map-info { font-size: 13px; margin-top: 10px; opacity: 0.9; }
 .map-credit { font-size: 11px; opacity: 0.55; margin-top: 4px; }
@@ -348,3 +349,6 @@ body { -webkit-touch-callout: none; }
 
 /* find card sits above the cabinet when opened from it */
 #find-card { z-index: 12; }
+
+#map-go { margin-top: 8px; width: 100%; }
+#map-go.hidden { display: none; }

@@ -290,6 +290,45 @@ const TRASH_DEFS = [
     variants: [['#cfcfcf', '#ffffff']],
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.12, 0.006, 0.045, 3, 1, 1), a, b, 'native'), 0.005, s),
   },
+  // ---- modern habits
+  {
+    id: 'spraycan', name: 'Spray paint can', cls: 'can', weight: 1.2, mat: 'metal',
+    variants: [['#141414', '#3a3a3a'], ['#9a1010', '#d23a2f'], ['#8a8d90', '#d8dadc'], ['#1f4f9e', '#4a7fd0']],
+    build: ([a, b], s) => lay(jitter(merge([
+      part(new THREE.CylinderGeometry(0.033, 0.033, 0.17, 10), a, b),
+      part(new THREE.CylinderGeometry(0.018, 0.033, 0.022, 10).translate(0, 0.096, 0), '#9a9d9f', '#d8dadc'),
+      part(new THREE.CylinderGeometry(0.008, 0.008, 0.012, 8).translate(0, 0.112, 0), '#e8e8e4', '#ffffff'),
+    ]), 0.003, s)),
+  },
+  {
+    id: 'vape', name: 'Disposable vape', cls: 'object', weight: 2.2, mat: 'glossy',
+    variants: [['#a01f7a', '#f06ac8'], ['#1f5fa0', '#5ac8f0'], ['#2f9a4a', '#8af07a'], ['#1b1b1b', '#5a5a64'], ['#c86a1f', '#f8c24a']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.09, 0.013, 0.026), a, b),
+      part(new THREE.BoxGeometry(0.018, 0.009, 0.018).translate(0.053, 0, 0), '#1b1b1b', '#3a3a3a'),
+    ]),
+  },
+  {
+    id: 'vapepod', name: 'Vape pod', cls: 'object', weight: 1.2, mat: 'glossy',
+    variants: [['#5a3a8f', '#a07ae0'], ['#1b1b1b', '#4a4a50'], ['#8a6a1f', '#e0c06a']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.03, 0.01, 0.018), a, b),
+      part(new THREE.BoxGeometry(0.012, 0.008, 0.014).translate(0.02, 0, 0), '#1b1b1b', '#333333'),
+    ]),
+  },
+  {
+    id: 'nicpouch', name: 'Nicotine pouch', cls: 'paper', weight: 3, mat: 'cloth',
+    variants: [['#d8d4c8', '#f6f4ee']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.03, 0.005, 0.018), a, b), 0.002, s),
+  },
+  {
+    id: 'nictin', name: 'Nicotine pouch tin', cls: 'bit', weight: 1.4, mat: 'plastic',
+    variants: [['#1f4f9e', '#4a7fd0'], ['#d8d8d4', '#ffffff'], ['#1b1b1b', '#3a3a3a'], ['#2f9a7a', '#6ad8b8']],
+    build: ([a, b]) => merge([
+      part(new THREE.CylinderGeometry(0.034, 0.034, 0.012, 14), '#c9c9c4', '#e8e8e4'),
+      part(new THREE.CylinderGeometry(0.035, 0.035, 0.008, 14).translate(0, 0.01, 0), a, b),
+    ]),
+  },
   // ---- bulky
   {
     id: 'cone', name: 'Traffic cone', cls: 'bulky', weight: 0.3, mat: 'plastic',
