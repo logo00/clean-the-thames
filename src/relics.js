@@ -6,7 +6,7 @@ import { boxUV, verticalGradient, heightGradient, surfaceMaterial, jitter } from
 import { makeGrainTexture, makeWoodTexture, makeSoftTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
 import { groundHeight } from './terrain.js';
-import { toWorld, bankAt } from './river.js';
+import { toWorld, bankAt, RIVER } from './river.js';
 
 let mats = null;
 function materials() {
@@ -15,6 +15,7 @@ function materials() {
       rust: surfaceMaterial(makeGrainTexture(), { roughness: 0.85, metalness: 0.25 }),
       wood: surfaceMaterial(makeWoodTexture()),
       rubber: surfaceMaterial(makeSoftTexture(), { roughness: 0.9 }),
+      paint: surfaceMaterial(makeSoftTexture(), { roughness: 0.5, metalness: 0.2 }),
     };
   }
   return mats;
@@ -60,11 +61,61 @@ function rudderGeometry(seed) {
   return jitter(merge(parts), 0.02, seed);
 }
 
-function tyreGeometry(seed) {
-  const g = new THREE.TorusGeometry(0.46, 0.17, 7, 14);
+// tyre sizes: [radius, tube] in metres
+const TYRES = { bike: [0.33, 0.028], car: [0.3, 0.1], lorry: [0.46, 0.17] };
+function tyreGeometry(seed, [radius, tubeR] = TYRES.lorry) {
+  const g = new THREE.TorusGeometry(radius, tubeR, tubeR < 0.05 ? 4 : 7, tubeR < 0.05 ? 18 : 14);
   boxUV(g, 0.5);
   verticalGradient(g, '#0f0f0f', '#2c2c2c', 0.05);
   return jitter(g, 0.015, seed);
+}
+
+const strut = (a, b, r, seg = 5) => {
+  const d = new THREE.Vector3().subVectors(b, a);
+  const g = new THREE.CylinderGeometry(r, r, d.length(), seg);
+  g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+  g.translate((a.x + b.x) / 2, (a.y + b.y) / 2, (a.z + b.z) / 2);
+  return g;
+};
+const V = (x, y, z = 0) => new THREE.Vector3(x, y, z);
+
+/**
+ * A hire bike dumped in the river, built standing in the x/y plane.
+ * 'santander': the red London cycle-hire bike with grey mudguards and front carrier.
+ * 'lime': the green-and-white Lime e-bike with its battery on the down tube.
+ */
+function bikeGeometry(kind) {
+  const santander = kind === 'santander';
+  const FRAME = santander ? ['#8f1418', '#d4202a'] : ['#2f8f2f', '#5fd05f'];
+  const TRIM = santander ? ['#7a7d80', '#b9bcbf'] : ['#d8d8d4', '#ffffff'];
+  const BLACK = ['#161616', '#333333'];
+  const rear = V(-0.52, 0.33), front = V(0.55, 0.33), bb = V(0.02, 0.3), seat = V(-0.15, 0.82), head = V(0.38, 0.86);
+  const parts = [];
+  for (const c of [rear, front]) {
+    parts.push(part(new THREE.TorusGeometry(0.31, 0.028, 4, 18).translate(c.x, c.y, 0), BLACK, 0.4));
+    parts.push(part(new THREE.TorusGeometry(0.27, 0.012, 3, 18).translate(c.x, c.y, 0), ['#8a8d90', '#c9ccce'], 0.4));
+    for (let k = 0; k < 6; k++) {
+      const a = (k / 6) * Math.PI;
+      parts.push(part(strut(V(c.x - Math.cos(a) * 0.27, c.y - Math.sin(a) * 0.27), V(c.x + Math.cos(a) * 0.27, c.y + Math.sin(a) * 0.27), 0.005, 3), ['#8a8d90', '#c9ccce'], 0.4));
+    }
+    // mudguard over the top of each wheel
+    parts.push(part(new THREE.TorusGeometry(0.35, 0.03, 3, 10, Math.PI * 0.75).rotateZ(Math.PI * 0.12).translate(c.x, c.y, 0), santander ? TRIM : BLACK, 0.4));
+  }
+  const tubes = santander
+    ? [[head, bb, 0.035], [bb, rear, 0.025], [bb, seat, 0.032], [seat, rear, 0.02], [head, front, 0.025]]           // step-through
+    : [[head, bb, 0.04], [bb, rear, 0.025], [bb, seat, 0.03], [seat, rear, 0.02], [head, front, 0.025], [head, seat, 0.025]];
+  for (const [a, b, r] of tubes) parts.push(part(strut(a, b, r, 6), FRAME, 0.4));
+  parts.push(part(strut(V(head.x, head.y + 0.12, -0.28), V(head.x, head.y + 0.12, 0.28), 0.015, 5), BLACK, 0.4)); // handlebar
+  parts.push(part(strut(head, V(head.x - 0.02, head.y + 0.12), 0.02, 5), FRAME, 0.4));
+  parts.push(part(new THREE.BoxGeometry(0.24, 0.06, 0.12).translate(seat.x - 0.02, seat.y + 0.05, 0), BLACK, 0.4)); // saddle
+  if (santander) {
+    parts.push(part(new THREE.BoxGeometry(0.3, 0.04, 0.32).translate(head.x + 0.12, head.y - 0.02, 0), FRAME, 0.4)); // front carrier
+    parts.push(part(new THREE.BoxGeometry(0.06, 0.18, 0.2).translate(head.x + 0.26, head.y + 0.06, 0), TRIM, 0.4));
+  } else {
+    parts.push(part(new THREE.BoxGeometry(0.34, 0.12, 0.12).rotateZ(-0.95).translate((head.x + bb.x) / 2, (head.y + bb.y) / 2, 0), TRIM, 0.4)); // battery
+    parts.push(part(new THREE.BoxGeometry(0.3, 0.2, 0.3).translate(head.x + 0.18, head.y + 0.02, 0), FRAME, 0.4)); // basket
+  }
+  return merge(parts);
 }
 
 /** One barge rib: the bottom half of a hoop, so two curved timbers rise out of the mud. */
@@ -149,17 +200,31 @@ export function buildRelics(s0, s1, side, isFree) {
       colliders.push({ s: p.s, w: p.w, side, r: 1.3 });
     }
   }
-  if (rand() < 0.15) {
-    const p = spot(2, 30, 0.6);
+  // tyres: bike, car and lorry sizes, lying flat or half buried on edge
+  for (const [size, chance] of [['car', 0.3], ['lorry', 0.12], ['bike', 0.15]]) {
+    if (rand() > chance) continue;
+    const dims = TYRES[size];
+    const p = spot(2, 34, dims[0] + 0.2);
+    if (!p) continue;
+    const t = new THREE.Mesh(tyreGeometry(Math.floor(rand() * 99), dims), m.rubber);
+    if (rand() < 0.55) {
+      t.geometry.rotateX(Math.PI / 2); // lying flat
+      place(t, p, dims[1] * 0.4, 0.2);
+    } else {
+      place(t, p, dims[0] * 0.6, 0.3); // half buried, standing up
+    }
+    if (size !== 'bike') colliders.push({ s: p.s, w: p.w, side, r: dims[0] + 0.1 });
+  }
+  // hire bikes thrown off the embankment or bridges: far more likely near a bridge
+  const nearBridge = RIVER.bridges.some((b) => b.s > s0 - 40 && b.s < s1 + 40);
+  if (rand() < (nearBridge ? 0.45 : 0.08)) {
+    const p = spot(3, 32, 1.1);
     if (p) {
-      const t = new THREE.Mesh(tyreGeometry(Math.floor(rand() * 99)), m.rubber);
-      if (rand() < 0.5) {
-        t.geometry.rotateX(Math.PI / 2); // lying flat
-        place(t, p, 0.08, 0.2);
-      } else {
-        place(t, p, 0.32, 0.3); // half buried, standing up
-      }
-      colliders.push({ s: p.s, w: p.w, side, r: 0.6 });
+      const kind = rand() < 0.55 ? 'santander' : 'lime';
+      const bike = new THREE.Mesh(bikeGeometry(kind), m.paint);
+      bike.geometry.rotateX(Math.PI / 2); // on its side in the mud
+      place(bike, p, -0.2, 0.22); // resting on its handlebar and pedal side, wheels just clear of the mud
+      colliders.push({ s: p.s, w: p.w, side, r: 0.9 });
     }
   }
   if (rand() < 0.05) {

@@ -29,14 +29,15 @@ export const TRASH_SCALE = 1.6;
 
 // ------------------------------------------------------------------ TRASH
 // The bag holds BAG_CAPACITY units. Each class takes a fixed share, so a full bag is
-// 200 bits of paper or foil, 100 bits of plastic, or 25 bottles, cans or large plastic items.
+// 200 bits of paper or foil, 100 bits of plastic or tin cans, or 25 bottles or large plastic items.
+// Biodegradable things (paper, wood, food) are left for the river; tyres and bikes are too big to carry.
 export const TRASH_CLASSES = {
-  paper: { label: 'Paper & foil', volume: 1 },
+  paper: { label: 'Light litter', volume: 1 },
   bit: { label: 'Plastic bit', volume: 2 },
-  bottle: { label: 'Bottle or can', volume: 8 },
+  can: { label: 'Tin can', volume: 2 },
+  bottle: { label: 'Bottle', volume: 8 },
   large: { label: 'Large plastic', volume: 8 },
   bulky: { label: 'Bulky item', volume: 20 },
-  huge: { label: 'Very bulky', volume: 50 },
 };
 
 // weight = how often it turns up
@@ -51,11 +52,6 @@ const TRASH_DEFS = [
     id: 'crisps', name: 'Crisp packet', cls: 'paper', weight: 5, mat: 'glossy',
     variants: [['#b8891a', '#f2c230'], ['#8f1f2a', '#d84a4a'], ['#3b2d7a', '#6a55c4'], ['#1f6a8a', '#44a8cf']],
     build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.16, 0.014, 0.12, 3, 1, 2), a, b), 0.018, s),
-  },
-  {
-    id: 'paper', name: 'Soggy newspaper', cls: 'paper', weight: 4, mat: 'cloth',
-    variants: [['#9e9a8c', '#d9d4c3'], ['#a8a08a', '#e0d8c0']],
-    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.22, 0.005, 0.16, 3, 1, 3), a, b), 0.03, s),
   },
   {
     id: 'foil', name: 'Scrap of foil', cls: 'paper', weight: 4, mat: 'metal',
@@ -107,9 +103,9 @@ const TRASH_DEFS = [
     variants: [['#c9c6bd', '#f2f0ea'], ['#3f6fa8', '#78a3d6']],
     build: ([a, b], s) => jitter(part(new THREE.IcosahedronGeometry(0.12, 0).scale(1.3, 0.35, 1), a, b), 0.05, s),
   },
-  // ---- bottles and cans (8)
+  // ---- cans (2) and bottles (8)
   {
-    id: 'can', name: 'Drinks can', cls: 'bottle', weight: 5, mat: 'metal',
+    id: 'can', name: 'Drinks can', cls: 'can', weight: 5, mat: 'metal',
     variants: [['#8f1d1d', '#d23a2f'], ['#1f4f8f', '#3b7bd0'], ['#2c6b35', '#55a35c'], ['#9a9a9a', '#e0e0e0']],
     build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.033, 0.033, 0.115, 8), a, b), 0.008, s)),
   },
@@ -159,11 +155,6 @@ const TRASH_DEFS = [
       part(new THREE.CylinderGeometry(0.105, 0.115, 0.06, 8).translate(0, 0.17, 0), '#d8d8d8', '#ffffff'),
       part(new THREE.BoxGeometry(0.34, 0.04, 0.34), '#1f1f1f', '#3a3a3a'),
     ])),
-  },
-  {
-    id: 'tyre', name: 'Old tyre', cls: 'huge', weight: 0.15, mat: 'soft',
-    variants: [['#141414', '#2e2e2e']],
-    build: ([a, b], s) => jitter(part(new THREE.TorusGeometry(0.26, 0.09, 6, 12).rotateX(Math.PI / 2), a, b, 0.4), 0.015, s),
   },
 ];
 export const TRASH_TYPES = TRASH_DEFS.map((t) => ({ ...t, volume: TRASH_CLASSES[t.cls].volume, classLabel: TRASH_CLASSES[t.cls].label }));

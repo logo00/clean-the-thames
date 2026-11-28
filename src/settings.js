@@ -2,8 +2,8 @@
 const KEY = 'clean-the-thames:quality';
 
 export const PRESETS = {
-  high: { pixelRatio: 2, shadowMap: 2048, softShadows: true, scatterDensity: 1, loadR: 520, scatterR: 170, fogFar: 480 },
-  low: { pixelRatio: 1.25, shadowMap: 1024, softShadows: false, scatterDensity: 0.45, loadR: 340, scatterR: 110, fogFar: 330 },
+  high: { pixelRatio: 2, shadowMap: 2048, softShadows: true, scatterDensity: 1, loadR: 650, scatterR: 170, fogNear: 140, fogFar: 760 },
+  low: { pixelRatio: 1.25, shadowMap: 1024, softShadows: false, scatterDensity: 0.45, loadR: 380, scatterR: 110, fogNear: 90, fogFar: 400 },
 };
 
 export function getQualityChoice() {

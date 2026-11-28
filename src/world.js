@@ -159,7 +159,13 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
       uvScale: 2.5,
       colorFn: (y, w, out, k) => stopColor([[-16, '#9d998e'], [0, '#aaa59a']], w, out, k),
     });
-    return { solid: [...wall, ...parapet], other: walk };
+    // the city ground behind the walkway, out to where the buildings stop
+    const land = buildRibbon(s0, s1, side, [[-16, T - 0.02], [-400, T - 0.02]], mats.ground, {
+      stepS: 8, uvScale: 4,
+      colorFn: (y, w, out, k) => stopColor([[-400, '#7d7a72'], [-16, '#8f8b82']], w, out, k),
+    });
+    for (const m of land) m.castShadow = false;
+    return { solid: [...wall, ...parapet], other: [...walk, ...land] };
   }
 
   function buildWater(s0, s1) {

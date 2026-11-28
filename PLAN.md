@@ -31,4 +31,4 @@ A browser game: walk the Thames foreshore between **Putney Bridge and Tower Brid
 3. **Real river** — OSM fetch script, foreshore along the real curves, both banks, chunk streaming, jump points.
 4. **Bridges** — generators + per-bridge configs for all bridges Putney → Tower.
 5. **Polish** — falling tide, sound, landmarks, mobile performance.
-6. **Later: buildings** — OSM / Overture footprints, Environment Agency LiDAR for heights (and possibly real foreshore terrain).
+6. **Buildings** — done: OSM buildings + building parts (real heights where mapped, pyramid/dome roofs), parks and street trees within ~350 m of the walls, streamed as tiles from `public/data/city/` (refresh: `node scripts/fetch-buildings.mjs` then `node scripts/build-city.mjs`). Hand-built London Eye in `src/landmarks.js`. Possible later: Environment Agency LiDAR for heights of unmapped buildings and real foreshore terrain; tapering shapes for towers like the Shard.

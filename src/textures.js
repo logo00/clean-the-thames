@@ -167,6 +167,41 @@ export function makePatternTexture(ink = '#2c4f8f', seed = 71) {
   });
 }
 
+/**
+ * Facade: one window bay (about 3.2 m wide × one 3.4 m storey) that repeats across walls.
+ * Light wall, darker glazing with a frame and sill.
+ */
+export function makeWindowTexture() {
+  return canvasTexture(128, (ctx, s) => {
+    paintNoise(ctx, s, { seed: 81, cells: 4, base: 232, range: 16, octaves: 2 });
+    ctx.fillStyle = 'rgb(205,205,200)';
+    ctx.fillRect(s * 0.22, s * 0.2, s * 0.56, s * 0.62);       // frame
+    const g = ctx.createLinearGradient(0, s * 0.24, 0, s * 0.78);
+    g.addColorStop(0, 'rgb(96,110,124)');
+    g.addColorStop(1, 'rgb(58,66,78)');
+    ctx.fillStyle = g;
+    ctx.fillRect(s * 0.26, s * 0.24, s * 0.48, s * 0.54);      // glass
+    ctx.fillStyle = 'rgb(200,200,195)';
+    ctx.fillRect(s * 0.49, s * 0.24, s * 0.02, s * 0.54);      // glazing bar
+    ctx.fillRect(s * 0.2, s * 0.82, s * 0.6, s * 0.04);        // sill
+  });
+}
+
+/** Curtain-wall glazing for modern towers: big dark panes and thin mullions. */
+export function makeGlassFacadeTexture() {
+  return canvasTexture(128, (ctx, s) => {
+    const g = ctx.createLinearGradient(0, 0, s, s);
+    g.addColorStop(0, 'rgb(150,170,185)');
+    g.addColorStop(1, 'rgb(105,122,138)');
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, s, s);
+    ctx.fillStyle = 'rgb(215,220,222)';
+    ctx.fillRect(0, 0, s, s * 0.05);
+    ctx.fillRect(0, 0, s * 0.04, s);
+    ctx.fillRect(s * 0.5, 0, s * 0.02, s);
+  });
+}
+
 /** Very soft mottling, for skin and anything that should look nearly plain. */
 export function makeSoftTexture() {
   return canvasTexture(64, (ctx, s) => {

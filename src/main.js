@@ -7,6 +7,8 @@ import { createTrashField } from './trashfield.js';
 import { createTargeting, REACH } from './interact.js';
 import { createUI } from './ui.js';
 import { createWorld } from './world.js';
+import { createCity } from './city.js';
+import { buildLandmarks } from './landmarks.js';
 import { createMap, describePosition } from './map.js';
 import { RIVER, toWorld, bankAt, frameAt } from './river.js';
 import { groundHeight, mudAt } from './terrain.js';
@@ -28,7 +30,7 @@ renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.P
 
 const scene = new THREE.Scene();
 const HORIZON = '#c4ccc9';
-scene.fog = new THREE.Fog(HORIZON, 90, quality.fogFar);
+scene.fog = new THREE.Fog(HORIZON, quality.fogNear, quality.fogFar);
 scene.background = new THREE.Color(HORIZON);
 
 // Sky dome with a soft gradient (overcast London).
@@ -57,6 +59,8 @@ const water = createWaterMaterial({ pixel: 0.4, level: tide.level });
 const progress = loadProgress();
 const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a), level: () => tide.level });
 const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
+const city = createCity(scene, { loadR: quality.loadR });
+const landmarks = buildLandmarks(scene);
 const player = buildPlayer(scene);
 const controls = createControls({
   stick: document.getElementById('stick'),
@@ -355,6 +359,7 @@ function tick() {
   }
 
   world.update(player.root.position, state.s);
+  city.update(state.s);
   trash.update(dt, time, player.root.position);
   orbit.update(dt, player.root.position);
   if (window.__camOverride) {
@@ -460,4 +465,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city };
