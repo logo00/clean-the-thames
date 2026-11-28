@@ -5,12 +5,14 @@
 //   - jump points (river stairs) at named places
 // Coordinates: metres, x = east, z = south, origin at ORIGIN. Data © OpenStreetMap contributors, ODbL.
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
+import { existsSync } from 'node:fs';
 
 const ORIGIN = { lat: 51.49, lon: -0.15 };
 const KX = 111320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
 const KZ = 110574;
 const STEP = 10;           // metres between output samples
-const MARGIN = 300;        // metres of river kept beyond Putney Bridge and Tower Bridge
+const MARGIN = 300;        // metres of river kept beyond Tower Bridge
+const MARGIN_UP = 560;     // and upstream of Putney Bridge (takes in Putney Drawdock)
 
 const proj = (p) => [(p.lon - ORIGIN.lon) * KX, -(p.lat - ORIGIN.lat) * KZ];
 const load = async (n) => JSON.parse(await readFile(`data/osm/${n}.json`, 'utf8'));
@@ -115,7 +117,7 @@ function findBridgeS(path, name) {
 const sPutneyRaw = findBridgeS(rawSmooth, 'Putney Bridge');
 const sTowerRaw = findBridgeS(rawSmooth, 'Tower Bridge');
 const sRaw = cumulative(rawSmooth);
-const clipped = rawSmooth.filter((_, i) => sRaw[i] >= sPutneyRaw - MARGIN && sRaw[i] <= sTowerRaw + MARGIN);
+const clipped = rawSmooth.filter((_, i) => sRaw[i] >= sPutneyRaw - MARGIN_UP && sRaw[i] <= sTowerRaw + MARGIN);
 const center = resample(smooth(clipped, 6), STEP);
 const sCenter = center.map((_, i) => i * STEP);
 console.log(`centerline: ${((center.length - 1) * STEP / 1000).toFixed(2)} km, ${center.length} samples`);
@@ -204,6 +206,9 @@ north = clean(north);
 south = clean(south);
 console.log(`bank misses: north ${missN}, south ${missS}; width ${Math.min(...north.map((v, i) => v + south[i])).toFixed(0)}–${Math.max(...north.map((v, i) => v + south[i])).toFixed(0)} m`);
 
+const bankNorth = (s) => north[Math.max(0, Math.min(north.length - 1, Math.round(s / STEP)))];
+const bankSouth = (s) => south[Math.max(0, Math.min(south.length - 1, Math.round(s / STEP)))];
+
 // ------------------------------------------------------------ helpers in river space
 function toRiver(p) {
   // nearest sample, then refine onto the neighbouring segment
@@ -283,35 +288,100 @@ for (const ring of innerWays) {
 }
 for (const b of bridges) b.piers.sort((a, c) => a.d - c.d);
 
-// ------------------------------------------------------------ jump points (river stairs)
-// Rough locations of real foreshore access points; snapped onto the nearest bank.
-const JUMPS = [
-  { name: 'Putney Embankment', side: 'south', lat: 51.4668, lon: -0.2165 },
-  { name: 'Wandsworth Riverside', side: 'south', lat: 51.4610, lon: -0.1905 },
-  { name: 'Cheyne Walk, Chelsea', side: 'north', lat: 51.4830, lon: -0.1700 },
-  { name: 'Battersea Park', side: 'south', lat: 51.4822, lon: -0.1555 },
-  { name: 'Grosvenor Road, Pimlico', side: 'north', lat: 51.4858, lon: -0.1380 },
-  { name: 'Nine Elms', side: 'south', lat: 51.4848, lon: -0.1255 },
-  { name: 'Victoria Embankment', side: 'north', lat: 51.5045, lon: -0.1225 },
-  { name: "Gabriel's Wharf", side: 'south', lat: 51.5085, lon: -0.1100 },
-  { name: 'Temple Stairs', side: 'north', lat: 51.5105, lon: -0.1110 },
-  { name: 'Bankside', side: 'south', lat: 51.5080, lon: -0.0985 },
-  { name: 'Queenhithe', side: 'north', lat: 51.5098, lon: -0.0950 },
-  { name: "Hay's Wharf", side: 'south', lat: 51.5053, lon: -0.0855 },
-  { name: 'Tower Beach', side: 'north', lat: 51.5065, lon: -0.0775 },
+// ------------------------------------------------------------ foreshore access points
+// Real public ways down to the foreshore: river stairs, slipways and drawdocks.
+// Sources: OpenStreetMap (data/osm/access.json: slipways and steps that reach past the river wall)
+// plus mudlarking guides (wandlenews.com "Thames foreshore access points", The Fledgling Mudlark
+// "Thames foreshore reviews"). Where OSM has the feature, its exact position is used; otherwise the
+// position is estimated from the guides' description relative to the nearest bridge.
+// Access points the guides report as locked (Yorkshire Grey, William IV, Chelsea Quay, Doggett's
+// Coat and Badge) and private ones are left out. Queenhithe is excluded: mudlarking is banned there.
+const accessOsm = existsSync('data/osm/access.json') ? await load('access') : { elements: [] };
+const candidates = [];
+for (const e of accessOsm.elements) {
+  const g = e.type === 'node' ? [e] : (e.geometry || []).filter(Boolean);
+  if (!g.length) continue;
+  const t = e.tags || {};
+  if (t.access === 'no' || t.access === 'private') continue;
+  const rs = g.map((p) => { const r = toRiver(proj(p)); const side = r.d >= 0 ? 1 : -1; return { ...r, side, gap: Math.abs(r.d) - (side > 0 ? bankNorth(r.s) : bankSouth(r.s)) }; });
+  const minGap = Math.min(...rs.map((q) => q.gap)), maxGap = Math.max(...rs.map((q) => q.gap));
+  const kind = t.leisure === 'slipway' || t.man_made === 'slipway' ? 'slipway' : 'stairs';
+  if (!(minGap < -0.4 && maxGap > -12) && !(kind === 'slipway' && minGap < 15)) continue;
+  // where it meets the wall
+  const atWall = rs.reduce((a, b) => (Math.abs(b.gap) < Math.abs(a.gap) ? b : a));
+  candidates.push({ name: t.name || '', kind, s: atWall.s, side: atWall.side > 0 ? 'north' : 'south' });
+}
+const bridgeS = (name) => bridges.find((b) => b.name === name)?.s;
+// match: 'name' = OSM feature with this name; 'near' = nearest OSM feature of the same kind and bank
+// within 80 m of the estimate; otherwise the estimate itself is used.
+const ACCESS = [
+  // ---- south bank, upstream to downstream
+  { name: 'Putney Drawdock', side: 'south', kind: 'slipway', est: ['Putney Bridge', -450], near: true },
+  { name: 'Putney Public Slipway', side: 'south', kind: 'slipway', est: ['Putney Bridge', -120], osm: 'Putney Public Slipway' },
+  { name: 'Putney Bridge Stairs', side: 'south', kind: 'stairs', est: ['Putney Bridge', 22] },
+  { name: 'Brewhouse Lane slipway, Putney Wharf', side: 'south', kind: 'slipway', est: ['Putney Bridge', 85], near: true },
+  { name: 'Wandsworth Park steps', side: 'south', kind: 'stairs', est: ['Wandsworth Bridge', -790], near: true },
+  { name: 'Riverside steps, Wandsworth', side: 'south', kind: 'stairs', est: ['Wandsworth Bridge', 430], near: true },
+  { name: 'Battersea Reach slipway', side: 'south', kind: 'slipway', est: ['Battersea Railway Bridge', -320], near: true },
+  { name: 'Battersea Church Drawdock', side: 'south', kind: 'slipway', est: ['Battersea Bridge', -650], near: true },
+  { name: "Morgan's Walk Stairs", side: 'south', kind: 'stairs', est: ['Battersea Bridge', -200] },
+  { name: 'Battersea Bridge Stairs (upstream)', side: 'south', kind: 'stairs', est: ['Battersea Bridge', -14], near: true },
+  { name: 'Battersea Bridge Stairs (downstream)', side: 'south', kind: 'stairs', est: ['Battersea Bridge', 30] },
+  { name: 'Battersea Park Stairs', side: 'south', kind: 'stairs', est: ['Chelsea Bridge', -25] },
+  { name: 'Vauxhall foreshore stairs', side: 'south', kind: 'stairs', est: ['Vauxhall Bridge', 45] },
+  { name: 'Lacks Dock, Albert Embankment', side: 'south', kind: 'slipway', est: ['Vauxhall Bridge', 590], near: true },
+  { name: 'County Hall steps', side: 'south', kind: 'stairs', est: ['Westminster Bridge', 115], near: true },
+  { name: "Gabriel's Wharf Stairs", side: 'south', kind: 'stairs', est: ['Waterloo Bridge', 575], near: true },
+  { name: 'Oxo Tower Wharf Stairs', side: 'south', kind: 'stairs', est: ['Blackfriars Bridge', -250] },
+  { name: 'Blackfriars Bridge Stairs (downstream)', side: 'south', kind: 'stairs', est: ['Blackfriars Railway Bridge', 4], near: true },
+  { name: 'Bankside Beach, Founders Arms', side: 'south', kind: 'stairs', est: ['Blackfriars Railway Bridge', 110] },
+  { name: 'Bankside Beach, Tate Modern', side: 'south', kind: 'stairs', est: ['Millennium Bridge', -80] },
+  { name: 'Emerson Street Stairs', side: 'south', kind: 'stairs', est: ['Southwark Bridge', -135], near: true },
+  { name: 'Southwark Bridge Stairs', side: 'south', kind: 'stairs', est: ['Southwark Bridge', -28] },
+  { name: 'Bankside slipway, Clink Street', side: 'south', kind: 'slipway', est: ['Cannon Street Railway Bridge', 13], near: true },
+  { name: "Riverside steps, Hay's Wharf", side: 'south', kind: 'stairs', est: ['London Bridge', 473], near: true },
+  { name: 'Horselydown Old Stairs', side: 'south', kind: 'stairs', est: ['Tower Bridge', 36], osm: 'Horsleydown Old Stairs' },
+  // ---- north bank
+  { name: 'Beaufort Stairs', side: 'north', kind: 'stairs', est: ['Battersea Bridge', -350] },
+  { name: "Cricketers' Stairs", side: 'north', kind: 'stairs', est: ['Battersea Bridge', 150] },
+  { name: 'Pimlico slipway', side: 'north', kind: 'slipway', est: ['Vauxhall Bridge', -160] },
+  { name: 'Thorney Stairs', side: 'north', kind: 'stairs', est: ['Lambeth Bridge', 45] },
+  { name: 'Whitehall steps, Victoria Embankment', side: 'north', kind: 'stairs', est: ['Westminster Bridge', 489], near: true },
+  { name: "Cleopatra's Needle steps", side: 'north', kind: 'stairs', est: ['Hungerford Bridge', 200], near: true },
+  { name: 'Temple Stairs', side: 'north', kind: 'stairs', est: ['Waterloo Bridge', 356], osm: 'Temple Stairs' },
+  { name: 'Blackfriars Stairs (north)', side: 'north', kind: 'stairs', est: ['Blackfriars Bridge', -16], near: true },
+  { name: 'Trig Lane Stairs', side: 'north', kind: 'stairs', est: ['Millennium Bridge', 14], osm: 'Trig Lane Stairs' },
+  { name: 'Cousin Lane / Walbrook Steps', side: 'north', kind: 'stairs', est: ['Cannon Street Railway Bridge', -31], osm: 'Walbrook Steps' },
+  { name: "Fishmongers' Hall Wharf Stairs", side: 'north', kind: 'stairs', est: ['London Bridge', -40] },
 ];
-const jumps = JUMPS.map((j) => {
-  let { s } = toRiver(proj(j));
-  // keep stairs clear of bridges
-  for (const b of bridges) if (Math.abs(b.s - s) < 45) s = b.s + (s >= b.s ? 45 : -45);
-  return { name: j.name, side: j.side, s: r1(Math.max(60, Math.min((center.length - 1) * STEP - 60, s))) };
-});
+const used = new Set();
+const jumps = [];
+for (const a of ACCESS) {
+  const est = bridgeS(a.est[0]) + a.est[1];
+  let c = null;
+  if (a.osm) c = candidates.find((q) => q.name === a.osm && !used.has(q));
+  if (!c && (a.near || a.osm)) {
+    c = candidates
+      .filter((q) => !used.has(q) && q.side === a.side && q.kind === a.kind && Math.abs(q.s - est) < 80)
+      .sort((p, q) => Math.abs(p.s - est) - Math.abs(q.s - est))[0];
+  }
+  if (c) used.add(c);
+  let s = c ? c.s : est;
+  // keep stairs clear of bridge piers and decks
+  for (const b of bridges) if (Math.abs(b.s - s) < 12) s = b.s + (s >= b.s ? 12 : -12);
+  s = Math.max(20, Math.min((center.length - 1) * STEP - 20, s));
+  jumps.push({ name: a.name, side: a.side, kind: a.kind, s: r1(s), source: c ? 'osm' : 'estimated' });
+}
+jumps.sort((p, q) => p.s - q.s);
+const unusedOsm = candidates.filter((q) => !used.has(q));
+console.log(`access: ${jumps.length} points (${jumps.filter((j) => j.source === 'osm').length} placed from OSM); ${unusedOsm.length} OSM candidates unused`);
 
 const sPutney = toRiver(proj({ lat: 0, lon: 0 })) && bridges.find((b) => b.name === 'Putney Bridge')?.s;
 const sTower = bridges.find((b) => b.name === 'Tower Bridge')?.s;
 
 const out = {
-  attribution: 'River and bridge data © OpenStreetMap contributors (ODbL)',
+  attribution: 'River, bridge and access data © OpenStreetMap contributors (ODbL)',
+  version: 2, // bump when s positions change (old saved positions are then ignored)
   origin: ORIGIN,
   step: STEP,
   sPutney, sTower,
@@ -324,4 +394,4 @@ await mkdir('src/data', { recursive: true });
 await writeFile('src/data/river.json', JSON.stringify(out));
 console.log(`bridges (${bridges.length}):`);
 for (const b of bridges) console.log(`  ${String(Math.round(b.s)).padStart(6)} m  ${b.name}  [${b.kinds}] piers:${b.piers.length} angle:${b.angle}`);
-console.log(`jumps: ${jumps.map((j) => `${j.name}@${Math.round(j.s)}`).join(', ')}`);
+for (const j of jumps) console.log(`  ${String(Math.round(j.s)).padStart(6)} ${j.side.padEnd(5)} ${j.kind.padEnd(7)} ${j.source.padEnd(9)} ${j.name}`);

@@ -88,9 +88,9 @@ html, body {
 .map-bridge { stroke: #e8dcc0; stroke-width: 30; stroke-linecap: round; opacity: 0.8; }
 .map-bridge:hover { stroke: #ffe680; opacity: 1; }
 .map-stairs { cursor: pointer; }
-.map-stairs circle { fill: #2f7046; stroke: #f1ece2; stroke-width: 18; }
-.map-stairs text { fill: #f1ece2; font-size: 130px; font-weight: 600; paint-order: stroke; stroke: #1c252c; stroke-width: 26px; }
-.map-stairs:hover circle, .map-stairs:focus circle { fill: #e8cf3a; }
+.map-stairs circle, .map-stairs rect { fill: #2f7046; stroke: #f1ece2; stroke-width: 16; }
+.map-stairs text { fill: #f1ece2; font-size: 78px; font-weight: 600; paint-order: stroke; stroke: #1c252c; stroke-width: 18px; }
+.map-stairs:hover circle, .map-stairs:focus circle, .map-stairs:hover rect, .map-stairs:focus rect { fill: #e8cf3a; }
 .map-you { fill: #e8573a; stroke: #fff; stroke-width: 22; }
 .map-info { font-size: 13px; margin-top: 10px; opacity: 0.9; }
 .map-credit { font-size: 11px; opacity: 0.55; margin-top: 4px; }

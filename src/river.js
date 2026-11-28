@@ -17,6 +17,7 @@ export const RIVER = {
   sPutney: data.sPutney,
   sTower: data.sTower,
   attribution: data.attribution,
+  version: data.version || 1,
 };
 
 // Tangents and left (north) normals at each sample.

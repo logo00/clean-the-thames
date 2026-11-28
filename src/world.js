@@ -7,7 +7,7 @@ import { surfaceMaterial, boxUV, verticalGradient } from './geometry.js';
 import { makeGrainTexture, makeStoneBlockTexture, makePavingTexture, makeWoodTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
 import { createScatterKit } from './scatter.js';
-import { buildStairs } from './stairs.js';
+import { buildAccess, SLIP_HALF } from './stairs.js';
 import { buildRelics } from './relics.js';
 import { buildBridge } from './bridges.js';
 
@@ -102,8 +102,11 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
   }
 
   /** A ribbon following the wall line: profile = [[w, y], ...] with w < 0 on the land side. */
-  function buildRibbon(s0, s1, side, profile, material, { stepS = 4, uvScale = 3, colorFn }) {
-    const cols = Math.round((s1 - s0) / stepS) + 1;
+  function buildRibbon(s0, s1, side, profile, material, { stepS: stepWanted = 4, uvScale = 3, colorFn }) {
+    let stepS = stepWanted;
+    const nSeg = Math.max(1, Math.round((s1 - s0) / stepS));
+    const cols = nSeg + 1;
+    stepS = (s1 - s0) / nSeg;
     const geos = [];
     for (let p = 0; p < profile.length - 1; p++) {
       const [wa, ya] = profile[p], [wb, yb] = profile[p + 1];
@@ -145,7 +148,36 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
     });
   }
 
+  /** Pieces of [s0, s1] with the gaps that slipways cut through the wall removed. */
+  function wallPieces(s0, s1, side) {
+    const sideName = side > 0 ? 'north' : 'south';
+    const gaps = RIVER.jumps.filter((j) => j.kind === 'slipway' && j.side === sideName && j.s + SLIP_HALF > s0 && j.s - SLIP_HALF < s1)
+      .map((j) => [j.s - SLIP_HALF, j.s + SLIP_HALF]).sort((a, b) => a[0] - b[0]);
+    const pieces = [];
+    let a = s0;
+    for (const [g0, g1] of gaps) { if (g0 - a > 0.3) pieces.push([a, g0]); a = Math.max(a, g1); }
+    if (s1 - a > 0.3) pieces.push([a, s1]);
+    return pieces;
+  }
+
   function buildWalls(s0, s1, side) {
+    const out = { solid: [], other: [] };
+    for (const [a, b] of wallPieces(s0, s1, side)) {
+      const w = buildWallPiece(a, b, side);
+      out.solid.push(...w.solid);
+      out.other.push(...w.other);
+    }
+    // the city ground behind the walkway runs on unbroken
+    const land = buildRibbon(s0, s1, side, [[-16, WALL_TOP - 0.02], [-400, WALL_TOP - 0.02]], mats.ground, {
+      stepS: 8, uvScale: 4,
+      colorFn: (y, w, o, k) => stopColor([[-400, '#7d7a72'], [-16, '#8f8b82']], w, o, k),
+    });
+    for (const m of land) m.castShadow = false;
+    out.other.push(...land);
+    return out;
+  }
+
+  function buildWallPiece(s0, s1, side) {
     const T = WALL_TOP;
     const wallColor = (y, w, out, k) => stopColor(WALL_STOPS, y, out, k);
     const wall = buildRibbon(s0, s1, side, [[0, -1], [0, T]], mats.stone, { colorFn: wallColor });
@@ -159,13 +191,7 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
       uvScale: 2.5,
       colorFn: (y, w, out, k) => stopColor([[-16, '#9d998e'], [0, '#aaa59a']], w, out, k),
     });
-    // the city ground behind the walkway, out to where the buildings stop
-    const land = buildRibbon(s0, s1, side, [[-16, T - 0.02], [-400, T - 0.02]], mats.ground, {
-      stepS: 8, uvScale: 4,
-      colorFn: (y, w, out, k) => stopColor([[-400, '#7d7a72'], [-16, '#8f8b82']], w, out, k),
-    });
-    for (const m of land) m.castShadow = false;
-    return { solid: [...wall, ...parapet], other: [...walk, ...land] };
+    return { solid: [...wall, ...parapet], other: walk };
   }
 
   function buildWater(s0, s1) {
@@ -248,7 +274,7 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
     // stairs first so other things can avoid them
     for (const j of RIVER.jumps) {
       if (j.s >= s0 && j.s < s1) {
-        const st = buildStairs(j);
+        const st = buildAccess(j);
         ch.stairs.push(st);
         stairsActive.push(st);
         ch.group.add(st.group);

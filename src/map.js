@@ -57,9 +57,16 @@ export function createMap({ onTravel, onModalChange }) {
   RIVER.jumps.forEach((j) => {
     const p = at(j.s);
     const [x, z] = j.side === 'north' ? p.n : p.s;
-    const g = el('g', { class: 'map-stairs', tabindex: 0, role: 'button' });
-    g.appendChild(el('circle', { cx: x, cy: z, r: 70 }));
-    const label = el('text', { x, y: z + (j.side === 'north' ? -110 : 190), 'text-anchor': 'middle' });
+    const g = el('g', { class: `map-stairs ${j.kind || 'stairs'}`, tabindex: 0, role: 'button' });
+    // circles for river stairs, squares for slipways and drawdocks
+    if (j.kind === 'slipway') g.appendChild(el('rect', { x: x - 55, y: z - 55, width: 110, height: 110 }));
+    else g.appendChild(el('circle', { cx: x, cy: z, r: 58 }));
+    const tip = el('title');
+    tip.textContent = `${j.name} (${j.kind === 'slipway' ? 'slipway' : 'river stairs'}, ${j.side} bank)`;
+    g.appendChild(tip);
+    // alternate label distance so neighbouring names don't sit on top of each other
+    const far = (stairsLayer.childNodes.length % 2) * 150;
+    const label = el('text', { x, y: z + (j.side === 'north' ? -100 - far : 170 + far), 'text-anchor': 'middle' });
     label.textContent = j.name;
     g.appendChild(label);
     const go = () => { close(); onTravel(j); };
@@ -81,7 +88,7 @@ export function createMap({ onTravel, onModalChange }) {
     if (!lastPos) return;
     you.setAttribute('cx', lastPos.x);
     you.setAttribute('cy', lastPos.z);
-    info.textContent = `You are ${lastPos.label}. Tap a set of river stairs to travel there.`;
+    info.textContent = `You are ${lastPos.label}. Tap river stairs (circles) or a slipway (squares) to travel there.`;
   }
   function open() { draw(); modal.classList.remove('hidden'); onModalChange?.(); }
   function close() { modal.classList.add('hidden'); onModalChange?.(); }

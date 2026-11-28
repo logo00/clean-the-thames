@@ -42,6 +42,49 @@ function materials() {
   return mats;
 }
 
+/** A green wheelie bin with a BAG DROP sign; the lid hinges open when you empty your bag. */
+function makeBin(m, side) {
+  const bin = new THREE.Group();
+  const body = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.7, 1.05, 0.75), 0.6), '#173d26', '#2f7046'), m.soft);
+  body.position.y = 0.55;
+  const lid = new THREE.Mesh(
+    verticalGradient(boxUV(new THREE.BoxGeometry(0.76, 0.08, 0.82).translate(0, 0, 0.41), 0.6), '#12301e', '#245a37'),
+    m.soft,
+  );
+  lid.position.set(0, 1.12, -0.41); // hinge along the back edge
+  bin.add(body, lid);
+  for (const sx of [-1, 1]) {
+    const wheel = new THREE.Mesh(
+      verticalGradient(boxUV(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 8).rotateZ(Math.PI / 2), 0.3), '#111111', '#333333'),
+      m.soft,
+    );
+    wheel.position.set(0.32 * sx, 0.12, -0.32);
+    bin.add(wheel);
+  }
+  const post = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.08, 1.6, 0.08), 0.5), '#2b2b2b', '#4a4a4a'), m.metal);
+  post.position.set(0.75, 0.8, 0);
+  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), m.sign);
+  sign.position.set(0.75, 1.5, 0.05);
+  if (side < 0) sign.scale.x = -1; // undo the mirror of the south-bank frame so the lettering reads correctly
+  bin.add(post, sign);
+  bin.traverse((o) => { if (o.isMesh) o.castShadow = true; });
+  return { bin, lid };
+}
+
+/** Put a local-frame group on the river wall at s: origin on the wall line, +z towards the river. */
+function placeOnWall(group, s0, side) {
+  const [wx, wz] = toWorld(s0, side * bankAt(s0, side));
+  group.position.set(wx, 0, wz);
+  group.rotation.y = headingAt(s0);
+  if (side < 0) group.scale.z = -1; // on the south bank the river lies to the north (local -z)
+  group.updateMatrixWorld(true);
+}
+
+/** Stairs or slipway, whichever the access point is. */
+export function buildAccess(jump) {
+  return jump.kind === 'slipway' ? buildSlipway(jump) : buildStairs(jump);
+}
+
 /**
  * jump = { name, side: 'north'|'south', s }. Returns the group (already placed in the world),
  * the bin, and a footprint test in river coordinates.
@@ -89,40 +132,11 @@ export function buildStairs(jump) {
 
   // BAG DROP bin at the foot of the stairs
   const bx = x1 + 1.6, bz = 1.1;
-  const bin = new THREE.Group();
-  const body = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.7, 1.05, 0.75), 0.6), '#173d26', '#2f7046'), m.soft);
-  body.position.y = 0.55;
-  const lid = new THREE.Mesh(
-    verticalGradient(boxUV(new THREE.BoxGeometry(0.76, 0.08, 0.82).translate(0, 0, 0.41), 0.6), '#12301e', '#245a37'),
-    m.soft,
-  );
-  lid.position.set(0, 1.12, -0.41); // hinge along the back edge
-  bin.add(body, lid);
-  for (const sx of [-1, 1]) {
-    const wheel = new THREE.Mesh(
-      verticalGradient(boxUV(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 8).rotateZ(Math.PI / 2), 0.3), '#111111', '#333333'),
-      m.soft,
-    );
-    wheel.position.set(0.32 * sx, 0.12, -0.32);
-    bin.add(wheel);
-  }
-  const post = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.08, 1.6, 0.08), 0.5), '#2b2b2b', '#4a4a4a'), m.metal);
-  post.position.set(0.75, 0.8, 0);
-  const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), m.sign);
-  sign.position.set(0.75, 1.5, 0.05);
-  if (side < 0) sign.scale.x = -1; // undo the mirror below so the lettering reads correctly
-  bin.add(post, sign);
+  const { bin, lid } = makeBin(m, side);
   bin.position.set(bx, ground(bx, bz), bz);
-  bin.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   group.add(bin);
 
-  // place the local frame on the wall: origin on the wall line at s0, +z towards the river
-  const wallD = side * bankAt(s0, side);
-  const [wx, wz] = toWorld(s0, wallD);
-  group.position.set(wx, 0, wz);
-  group.rotation.y = headingAt(s0);
-  if (side < 0) group.scale.z = -1; // on the south bank the river lies to the north (local -z)
-  group.updateMatrixWorld(true);
+  placeOnWall(group, s0, side);
 
   const binWorld = new THREE.Vector3();
   bin.getWorldPosition(binWorld);
@@ -141,6 +155,95 @@ export function buildStairs(jump) {
       if (sideQ !== side) return false;
       const ls = s - s0;
       if (ls > -0.1 - pad && ls < x1 + 0.1 + pad && w < WIDTH + 0.15 + pad) return true;
+      return Math.hypot(ls - bx, w - bz) < 0.65 + pad;
+    },
+  };
+}
+
+export const SLIP_HALF = 2.8; // half-width of a slipway (the gap it cuts in the river wall)
+
+/**
+ * A slipway / drawdock: a sett-paved ramp running down from street level, through a gap in the
+ * river wall, onto the foreshore, with retaining walls either side and a bin at the bottom.
+ * Local frame: x along the river (centred on the slipway), z out towards the river.
+ */
+export function buildSlipway(jump) {
+  const m = materials();
+  const side = jump.side === 'north' ? 1 : -1;
+  const s0 = jump.s;
+  const group = new THREE.Group();
+  const ground = (lx, lz) => groundHeight(s0 + lx, Math.max(0, lz), side);
+  const HW = SLIP_HALF, START = -16, SLOPE = 0.2;
+  const rampY = (z) => WALL_TOP - (z - START) * SLOPE;
+  // where the ramp meets the beach
+  let zFoot = 0;
+  for (let z = 0; z < 60; z += 0.25) { if (rampY(z) <= ground(0, z) + 0.05) { zFoot = z; break; } zFoot = z; }
+
+  const pos = [], col = [], uv = [];
+  const c = new THREE.Color();
+  const push = (p, hex, u, v) => { pos.push(...p); c.set(hex); col.push(c.r, c.g, c.b); uv.push(u, v); };
+  const quad = (a, b, cc, d, hexA, hexB, us = 2) => {
+    // a-b bottom edge, d-c top edge
+    const U = (p) => [(p[0] + p[2]) / us, p[1] / us];
+    for (const [p, h] of [[a, hexA], [b, hexA], [cc, hexB], [a, hexA], [cc, hexB], [d, hexB]]) push(p, h, ...U(p));
+  };
+  const zs = [];
+  for (let z = START; z < zFoot; z += 1) zs.push(z);
+  zs.push(zFoot);
+  // ramp surface: dry setts up top, darker and slimier towards the bottom
+  for (let i = 0; i < zs.length - 1; i++) {
+    const z0 = zs[i], z1 = zs[i + 1];
+    const tone = (z) => (z < 0 ? '#8d8a80' : rampY(z) > 2.6 ? '#6f6d64' : '#4f5444');
+    const a = [-HW, rampY(z0), z0], b = [HW, rampY(z0), z0], cc = [HW, rampY(z1), z1], d = [-HW, rampY(z1), z1];
+    for (const [p, h] of [[a, tone(z0)], [d, tone(z1)], [cc, tone(z1)], [a, tone(z0)], [cc, tone(z1)], [b, tone(z0)]]) push(p, h, p[0] / 1.5, p[2] / 1.5);
+  }
+  // retaining walls (land side) and kerbs (beach side) along both edges
+  for (const x of [-HW - 0.3, HW + 0.3]) {
+    for (let i = 0; i < zs.length - 1; i++) {
+      const z0 = zs[i], z1 = zs[i + 1];
+      const top0 = z0 < 0 ? WALL_TOP + 1.1 : rampY(z0) + 0.6, top1 = z1 < 0 ? WALL_TOP + 1.1 : rampY(z1) + 0.6;
+      const bot0 = Math.min(rampY(z0), ground(x, z0)) - 0.3, bot1 = Math.min(rampY(z1), ground(x, z1)) - 0.3;
+      for (const dx of [-0.3, 0.3]) {
+        const X = x + dx;
+        quad([X, bot0, z0], [X, bot1, z1], [X, top1, z1], [X, top0, z0], '#5d6249', '#b4ae9d');
+      }
+      // cap
+      quad([x - 0.3, top0, z0], [x + 0.3, top0, z0], [x + 0.3, top1, z1], [x - 0.3, top1, z1], '#c3bdab', '#c3bdab');
+    }
+  }
+  // face of the ramp's end and the wall returns either side of the gap
+  quad([-HW, ground(0, zFoot) - 0.4, zFoot], [HW, ground(0, zFoot) - 0.4, zFoot], [HW, rampY(zFoot), zFoot], [-HW, rampY(zFoot), zFoot], '#4f5444', '#6f6d64');
+  const g = new THREE.BufferGeometry();
+  g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute('color', new THREE.Float32BufferAttribute(col, 3));
+  g.setAttribute('uv', new THREE.Float32BufferAttribute(uv, 2));
+  g.computeVertexNormals();
+  const mat = m.slip || (m.slip = surfaceMaterial(makeStoneBlockTexture(), { side: THREE.DoubleSide }));
+  const mesh = new THREE.Mesh(g, mat);
+  mesh.castShadow = mesh.receiveShadow = true;
+  group.add(mesh);
+
+  const bx = HW + 1.5, bz = Math.max(1.2, zFoot - 1.5);
+  const { bin, lid } = makeBin(m, side);
+  bin.position.set(bx, ground(bx, bz), bz);
+  group.add(bin);
+  placeOnWall(group, s0, side);
+  const binWorld = new THREE.Vector3();
+  bin.getWorldPosition(binWorld);
+
+  return {
+    group,
+    name: jump.name,
+    side,
+    s: s0,
+    kind: 'slipway',
+    bin: { x: binWorld.x, z: binWorld.z, radius: 0.65, lid },
+    arrival: { s: s0 + HW + 4, w: zFoot + 2 },
+    blockers: [mesh],
+    blocks(s, w, sideQ, pad = 0) {
+      if (sideQ !== side) return false;
+      const ls = s - s0;
+      if (Math.abs(ls) < HW + 0.6 + pad && w < zFoot + 0.2 + pad) return true;
       return Math.hypot(ls - bx, w - bz) < 0.65 + pad;
     },
   };

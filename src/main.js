@@ -81,8 +81,8 @@ const volumeOf = (id) => TRASH_BY_ID[id]?.volume ?? 1;
 const isTouch = () => document.body.classList.contains('touch');
 const LANDMARKS = {
   londonBridge: RIVER.bridges.find((b) => b.name === 'London Bridge')?.s,
-  bankside: RIVER.jumps.find((j) => j.name === 'Bankside')?.s,
-  queenhithe: RIVER.jumps.find((j) => j.name === 'Queenhithe')?.s,
+  bankside: RIVER.jumps.find((j) => j.name === 'Bankside Beach, Tate Modern')?.s,
+  queenhithe: (RIVER.bridges.find((b) => b.name === 'Southwark Bridge')?.s ?? 0) - 100, // Queenhithe dock
   westminster: RIVER.bridges.find((b) => b.name === 'Westminster Bridge')?.s,
 };
 
@@ -116,8 +116,8 @@ function faceRiver(snap) {
 }
 
 // start where we left off, or at Queenhithe in the City of London
-const startJump = RIVER.jumps.find((j) => j.name === 'Queenhithe') || RIVER.jumps[0];
-if (progress.position) {
+const startJump = RIVER.jumps.find((j) => j.name === 'Trig Lane Stairs') || RIVER.jumps[0];
+if (progress.position && progress.position.v === RIVER.version) {
   // the tide restarts each session, so make sure the saved spot is above the water
   const { s, side } = progress.position;
   let w = progress.position.w;
@@ -212,8 +212,11 @@ function travelTo(jump) {
   const side = jump.side === 'north' ? 1 : -1;
   ui.toast(`Travelling to ${jump.name}…`);
   // arrive at the foot of the stairs
-  placeAt(jump.s + 10, 9, side);
-  player.root.position.set(state.x, groundHeight(state.s, 9, side), state.z);
+  const arriveS = jump.s + (jump.kind === 'slipway' ? 7 : 10);
+  let arriveW = 9;
+  while (arriveW > 2 && groundHeight(arriveS, arriveW, side) < tide.level + 0.3) arriveW -= 0.5;
+  placeAt(arriveS, arriveW, side);
+  player.root.position.set(state.x, groundHeight(state.s, arriveW, side), state.z);
   faceRiver(true);
   showLoading(true);
   requestAnimationFrame(() => {
@@ -229,7 +232,7 @@ function savePosition(force = false) {
   if (!force && now - state.lastSave < 3000) return;
   state.lastSave = now;
   const f = footing(state.x, state.z);
-  if (f) { progress.position = { s: f.s, w: f.w, side: f.side }; saveProgress(progress); }
+  if (f) { progress.position = { s: f.s, w: f.w, side: f.side, v: RIVER.version }; saveProgress(progress); }
 }
 
 const loading = document.getElementById('loading');
