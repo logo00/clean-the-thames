@@ -1,12 +1,14 @@
 // Thames water: a gently heaving polygon sheet with a slightly pixelated, limited-palette look.
-// Shoreline lapping comes from the swell moving the water edge up and down the sloped bank,
-// plus a foam band where the water is very shallow (depth read from a baked height texture).
+// Each water vertex carries the ground height beneath it (aGround), so the shader knows the depth:
+// shallow water is browner and more see-through, and a broken foam line marks where it laps the bank.
 import * as THREE from 'three';
 
 const vertexShader = /* glsl */ `
   uniform float uTime;
   uniform float uLevel;
+  attribute float aGround;
   varying vec3 vWorld;
+  varying float vGround;
   #include <fog_pars_vertex>
 
   float swell(vec2 p, float t) {
@@ -19,6 +21,7 @@ const vertexShader = /* glsl */ `
     vec4 world = modelMatrix * vec4(position, 1.0);
     world.y = uLevel + swell(world.xz, uTime);
     vWorld = world.xyz;
+    vGround = aGround;
     vec4 mvPosition = viewMatrix * world;
     gl_Position = projectionMatrix * mvPosition;
     #include <fog_vertex>
@@ -28,13 +31,11 @@ const vertexShader = /* glsl */ `
 const fragmentShader = /* glsl */ `
   uniform float uTime;
   uniform float uPixel;
-  uniform sampler2D uHeight;
-  uniform vec2 uHeightOrigin;
-  uniform vec2 uHeightSize;
   uniform vec3 uDeep;
   uniform vec3 uShallow;
   uniform vec3 uFoam;
   varying vec3 vWorld;
+  varying float vGround;
   #include <fog_pars_fragment>
 
   float hash(vec2 p) { return fract(sin(dot(p, vec2(127.1, 311.7))) * 43758.5453); }
@@ -49,12 +50,8 @@ const fragmentShader = /* glsl */ `
     // Snap to a coarse world grid and step time slightly: this gives the pixelated feel.
     vec2 cell = (floor(vWorld.xz / uPixel) + 0.5) * uPixel;
     float t = floor(uTime * 10.0) / 10.0;
+    float depth = vWorld.y - vGround;
 
-    vec2 huv = (cell - uHeightOrigin) / uHeightSize;
-    float ground = texture2D(uHeight, clamp(huv, 0.0, 1.0)).r;
-    float depth = vWorld.y - ground;
-
-    // Two drifting noise layers (the river flows towards -x here, i.e. downstream).
     float n = vnoise(cell * 0.12 + vec2(t * 0.35, t * 0.05)) * 0.6
             + vnoise(cell * 0.45 + vec2(t * 0.6, -t * 0.12)) * 0.4;
     float band = floor(n * 4.0) / 4.0;   // limited palette
@@ -62,15 +59,13 @@ const fragmentShader = /* glsl */ `
     vec3 col = mix(uShallow, uDeep, smoothstep(0.0, 2.2, depth));
     col *= 0.86 + band * 0.26;
 
-    // Occasional bright glints
     float glint = step(0.93, vnoise(cell * 0.9 + vec2(t * 1.3, t * 0.4)));
     col = mix(col, vec3(0.88, 0.9, 0.86), glint * 0.35);
 
-    // Foam where the water laps over the bank
-    float lap = 0.045 + 0.025 * (0.5 + 0.5 * sin(uTime * 1.9 + cell.x * 0.35));
-    float foamNoise = vnoise(cell * 1.1 + vec2(t * 0.8, 0.0));
-    float foam = (1.0 - step(lap, depth)) * step(0.45, foamNoise);
-    col = mix(col, uFoam, foam * 0.6);
+    float lap = 0.025 + 0.02 * (0.5 + 0.5 * sin(uTime * 1.9 + cell.x * 0.35 + cell.y * 0.21));
+    float foamNoise = vnoise(cell * 2.6 + vec2(t * 0.8, 0.0));
+    float foam = (1.0 - step(lap, depth)) * step(0.5, foamNoise);
+    col = mix(col, uFoam, foam * 0.5);
 
     float alpha = mix(0.55, 0.95, smoothstep(0.0, 0.9, depth));
     alpha = max(alpha, foam * 0.7);
@@ -80,43 +75,29 @@ const fragmentShader = /* glsl */ `
   }
 `;
 
-export function buildWater(scene, { origin, size, texture }, { pixel = 0.4, level = 0 } = {}) {
+export function createWaterMaterial({ pixel = 0.4, level = 0 } = {}) {
   const uniforms = THREE.UniformsUtils.merge([
     THREE.UniformsLib.fog,
     {
       uTime: { value: 0 },
       uLevel: { value: level },
       uPixel: { value: pixel },
-      uHeight: { value: null },
-      uHeightOrigin: { value: origin.clone() },
-      uHeightSize: { value: size.clone() },
       uDeep: { value: new THREE.Color('#4b5a4c') },
       uShallow: { value: new THREE.Color('#7d7a5c') },
       uFoam: { value: new THREE.Color('#d8d5c6') },
     },
   ]);
-  uniforms.uHeight.value = texture; // merge() clones values; keep the real texture
-
   const material = new THREE.ShaderMaterial({
     uniforms,
     vertexShader,
     fragmentShader,
     transparent: true,
     depthWrite: false,
+    side: THREE.DoubleSide,
     fog: true,
   });
-
-  // Dense enough near the bank that the swell reads as polygons moving.
-  const geo = new THREE.PlaneGeometry(size.x, size.y, Math.round(size.x / 2), Math.round(size.y / 2));
-  geo.rotateX(-Math.PI / 2);
-  geo.translate(origin.x + size.x / 2, 0, origin.y + size.y / 2);
-  const mesh = new THREE.Mesh(geo, material);
-  mesh.renderOrder = 1;
-  mesh.frustumCulled = false;
-  scene.add(mesh);
-
   return {
-    mesh,
+    material,
     update(time) { uniforms.uTime.value = time; },
     setLevel(y) { uniforms.uLevel.value = y; },
   };

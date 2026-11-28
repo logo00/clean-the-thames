@@ -18,10 +18,12 @@ export function findChance(totalTrash) {
  */
 export function rollFind(totalTrash, rand = Math.random, regionBias = {}) {
   const luck = Math.log1p(totalTrash);
+  // Older = rarer. Weights are shared across the finds in each era.
   const tierWeight = {
     everyday: 1,
-    notable: 0.12 + 0.03 * luck,
+    georgian: 0.14 + 0.035 * luck,
     elizabethan: (0.008 + 0.01 * luck) * (regionBias.elizabethan ?? 1),
+    medieval: (0.005 + 0.007 * luck) * (regionBias.medieval ?? 1),
     roman: (0.002 + 0.004 * luck) * (regionBias.roman ?? 1),
   };
   const weighted = FINDS.map((f) => [f, tierWeight[f.tier]]);
@@ -34,8 +36,23 @@ export function rollFind(totalTrash, rand = Math.random, regionBias = {}) {
   return FINDS[0];
 }
 
+/**
+ * Where you are changes what turns up. Roman London (Londinium) centred on the north bank
+ * around London Bridge; Elizabethan Bankside and the City are richer in Tudor finds; the medieval
+ * City waterfront (Queenhithe to Billingsgate), Southwark and Westminster for medieval ones.
+ * Upstream reaches (Putney to Chelsea) were villages and fields in those periods.
+ */
+export function regionBias(s, side, landmarks) {
+  const near = (centre, spread) => (centre == null ? 0 : Math.exp(-(((s - centre) / spread) ** 2)));
+  return {
+    roman: 0.35 + 4.5 * near(landmarks.londonBridge, 900) * (side > 0 ? 1.3 : 0.8),
+    elizabethan: 0.6 + 2.4 * near(landmarks.bankside, 1100),
+    medieval: 0.4 + 3 * near(landmarks.queenhithe, 1000) * (side > 0 ? 1.2 : 0.9) + 1.2 * near(landmarks.westminster, 500),
+  };
+}
+
 function blank() {
-  return { totalTrash: 0, bag: [], found: {}, emptied: 0 };
+  return { totalTrash: 0, bag: [], found: {}, emptied: 0, position: null };
 }
 
 export function loadProgress() {

@@ -109,10 +109,12 @@ export const TRASH_TYPES = [
 ];
 
 // ------------------------------------------------------------------ FINDS
+// Eras, from most to least common on the foreshore.
 export const TIERS = {
-  everyday: { label: 'Everyday find', color: '#9fb4a0' },
-  notable: { label: 'Notable find', color: '#d8b45a' },
+  everyday: { label: 'Victorian & everyday', color: '#9fb4a0' },
+  georgian: { label: 'Georgian', color: '#d8b45a' },
   elizabethan: { label: 'Elizabethan', color: '#c4703a' },
+  medieval: { label: 'Medieval', color: '#8f6fb0' },
   roman: { label: 'Roman', color: '#b5462b' },
 };
 
@@ -130,30 +132,53 @@ export const FINDS = [
   { id: 'codd-marble', tier: 'everyday', name: 'Codd bottle marble', era: 'c. 1875–1930',
     text: 'Fizzy-drink bottles were sealed by a glass marble pressed against the neck by the gas inside. Children smashed the bottles to get them out.',
     mat: 'glass', build: () => part(new THREE.IcosahedronGeometry(0.013, 1), '#5f9f95', '#bfe6dc') },
-  { id: 'button', tier: 'everyday', name: 'Copper-alloy button', era: 'Georgian–Victorian',
+  { id: 'button', tier: 'georgian', name: 'Copper-alloy button', era: 'Georgian–Victorian',
     text: 'A plain metal button with a loop shank on the back, lost from a coat or waistcoat.',
     mat: 'metal', build: () => part(new THREE.CylinderGeometry(0.011, 0.011, 0.003, 10), '#4f6b4a', '#9c8a4f') },
   { id: 'butchered-bone', tier: 'everyday', name: 'Butchered bone', era: 'Various',
     text: 'Animal bone with knife and cleaver marks: the leftovers of meals, markets and butchers along the river.',
     mat: 'soft', build: () => jitter(lay(part(new THREE.CylinderGeometry(0.014, 0.018, 0.13, 6), '#b9aa86', '#e3d8bd')), 0.004, 5) },
 
-  // Notable
-  { id: 'pipe-bowl', tier: 'notable', name: 'Clay pipe bowl', era: '1700s',
+  { id: 'toothbrush', tier: 'everyday', name: 'Bone toothbrush handle', era: 'Victorian',
+    text: 'Toothbrushes were carved from cattle bone, with bristles of pig hair wired into the drilled head. The bristles rot away; the bone handle survives.',
+    mat: 'soft', build: () => merge([
+      part(new THREE.BoxGeometry(0.11, 0.006, 0.011), '#c9bc9a', '#ece3cc'),
+      part(new THREE.BoxGeometry(0.035, 0.008, 0.013).translate(0.07, 0, 0), '#c9bc9a', '#ece3cc'),
+    ]) },
+
+  // Georgian
+  { id: 'wig-curler', tier: 'georgian', name: 'Clay wig curler', era: '1700s',
+    text: 'Georgian gentlemen wore powdered wigs, curled by rolling the hair around heated pipeclay curlers like this one. Some are stamped with a maker’s initials.',
+    mat: 'soft', build: () => lay(merge([
+      part(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 6), '#d6cfbf', '#f1ece0'),
+      part(new THREE.CylinderGeometry(0.009, 0.007, 0.01, 6).translate(0, 0.025, 0), '#d6cfbf', '#f1ece0'),
+      part(new THREE.CylinderGeometry(0.007, 0.009, 0.01, 6).translate(0, -0.025, 0), '#d6cfbf', '#f1ece0'),
+    ])) },
+  { id: 'shoe-buckle', tier: 'georgian', name: 'Shoe buckle', era: 'Mid 1700s',
+    text: 'Big decorative buckles were the height of Georgian fashion, worn on shoes by men and women alike until laces took over in the 1790s.',
+    mat: 'metal', build: () => merge([
+      part(new THREE.BoxGeometry(0.05, 0.004, 0.006).translate(0, 0, 0.017), '#6b6a5a', '#b0aa8a'),
+      part(new THREE.BoxGeometry(0.05, 0.004, 0.006).translate(0, 0, -0.017), '#6b6a5a', '#b0aa8a'),
+      part(new THREE.BoxGeometry(0.006, 0.004, 0.04).translate(0.022, 0, 0), '#6b6a5a', '#b0aa8a'),
+      part(new THREE.BoxGeometry(0.006, 0.004, 0.04).translate(-0.022, 0, 0), '#6b6a5a', '#b0aa8a'),
+      part(new THREE.BoxGeometry(0.003, 0.003, 0.036), '#4a4a3a', '#7a7a6a'),
+    ]) },
+  { id: 'pipe-bowl', tier: 'georgian', name: 'Clay pipe bowl', era: '1700s',
     text: 'A complete bowl, sometimes stamped with the maker\'s initials on the heel. Bowl shapes changed over time, which helps date them.',
     mat: 'soft', build: () => merge([
       part(new THREE.CylinderGeometry(0.014, 0.009, 0.035, 8).translate(0, 0.017, 0), '#d6cfbf', '#f1ece0'),
       part(lay(new THREE.CylinderGeometry(0.006, 0.006, 0.04, 6)).translate(0.022, 0.002, 0), '#d6cfbf', '#ece6d8'),
     ]) },
-  { id: 'delft', tier: 'notable', name: 'Delftware sherd', era: '1600s–1700s',
+  { id: 'delft', tier: 'georgian', name: 'Delftware sherd', era: '1600s–1700s',
     text: 'Tin-glazed earthenware, painted in blue. London\'s own potteries in Southwark and Lambeth made it to imitate Chinese porcelain.',
     mat: 'delft', build: () => merge(shard(0.06, 0.06, 1.0, 0.008).map((g) => part(g, '#ffffff', '#ffffff'))) },
-  { id: 'georgian-coin', tier: 'notable', name: 'Worn Georgian halfpenny', era: '1700s',
+  { id: 'georgian-coin', tier: 'georgian', name: 'Worn Georgian halfpenny', era: '1700s',
     text: 'A copper halfpenny worn almost smooth by the river. The king\'s profile is just about visible.',
     mat: 'metal', build: () => part(new THREE.CylinderGeometry(0.014, 0.014, 0.002, 12), '#3e2a1c', '#7a5236') },
-  { id: 'trade-bead', tier: 'notable', name: 'Glass trade bead', era: '1600s–1800s',
+  { id: 'trade-bead', tier: 'georgian', name: 'Glass trade bead', era: '1600s–1800s',
     text: 'A small glass bead. Beads like this were made in Venice and the Netherlands and shipped through London across the world.',
     mat: 'glossy', build: () => part(new THREE.IcosahedronGeometry(0.008, 0).scale(1, 0.8, 1), '#1e3f8f', '#4f7fd8') },
-  { id: 'cloth-seal', tier: 'notable', name: 'Lead cloth seal', era: '1500s–1700s',
+  { id: 'cloth-seal', tier: 'elizabethan', name: 'Lead cloth seal', era: '1500s–1700s',
     text: 'Lead seals were clamped onto bales of cloth to show they had been inspected and taxed. Some carry town marks or dates.',
     mat: 'metal', build: () => part(new THREE.CylinderGeometry(0.012, 0.012, 0.004, 9), '#55585a', '#8a8d8f') },
 
@@ -173,6 +198,30 @@ export const FINDS = [
   { id: 'border-ware', tier: 'elizabethan', name: 'Green-glazed sherd', era: '1500s',
     text: 'Whiteware from the Surrey–Hampshire border, glazed a bright apple green. It was everyday Tudor kitchen pottery.',
     mat: 'glaze', build: () => merge(shard(0.055, 0.06, 1.1).map((g) => part(g, '#6f7f2a', '#a8b84a'))) },
+
+  // Medieval
+  { id: 'pilgrim-badge', tier: 'medieval', name: 'Pilgrim badge', era: '1300s–1400s',
+    text: 'A cheap pewter souvenir bought at a shrine such as Thomas Becket’s in Canterbury. Pilgrims often threw them into the river on returning, for luck or thanks.',
+    mat: 'metal', build: () => merge([
+      jitter(part(new THREE.CylinderGeometry(0.02, 0.016, 0.003, 5), '#6f7275', '#a9adb0'), 0.002, 21),
+      part(new THREE.TorusGeometry(0.005, 0.0015, 3, 8).rotateX(Math.PI / 2).translate(0, 0, 0.022), '#6f7275', '#a9adb0'),
+    ]) },
+  { id: 'medieval-jug', tier: 'medieval', name: 'Green-glazed jug sherd', era: '1200s–1300s',
+    text: 'From a tall jug made at the potteries of Kingston or Surrey, splashed with a mottled green glaze. Medieval Londoners drank ale from jugs like this.',
+    mat: 'glaze', build: () => merge(shard(0.065, 0.07, 1.0, 0.008).map((g) => part(g, '#3f5a26', '#7f9a45'))) },
+  { id: 'edward-penny', tier: 'medieval', name: 'Silver penny of Edward I', era: '1279–1307',
+    text: 'A hammered silver penny with a long cross on the back, so it could be cut into halves and quarters for small change.',
+    mat: 'metal', build: () => jitter(part(new THREE.CylinderGeometry(0.0095, 0.0095, 0.0012, 11), '#8a8d90', '#d6d9da'), 0.0006, 23) },
+  { id: 'medieval-buckle', tier: 'medieval', name: 'Copper-alloy buckle', era: '1300s',
+    text: 'A D-shaped belt buckle. The waterlogged mud of the foreshore keeps metal like this remarkably well.',
+    mat: 'metal', build: () => merge([
+      part(new THREE.TorusGeometry(0.016, 0.0028, 4, 10, Math.PI).rotateX(-Math.PI / 2), '#4a5f3a', '#9a8a4a'),
+      part(new THREE.BoxGeometry(0.004, 0.004, 0.034).translate(0, 0, 0.0), '#4a5f3a', '#8a7f4a'),
+      part(lay(new THREE.CylinderGeometry(0.0014, 0.0014, 0.018, 4)).translate(0.009, 0.002, 0), '#4a5f3a', '#7a7f4a'),
+    ]) },
+  { id: 'horseshoe', tier: 'medieval', name: 'Horseshoe', era: '1100s–1300s',
+    text: 'A small medieval horseshoe with a wavy outer edge where the nail holes were punched. Horses were smaller then, and so were their shoes.',
+    mat: 'metal', build: () => jitter(part(new THREE.TorusGeometry(0.045, 0.009, 4, 10, Math.PI * 1.4).rotateZ(-Math.PI * 0.2).rotateX(-Math.PI / 2).scale(1, 0.5, 1), '#3a2416', '#7a4a2a'), 0.003, 27) },
 
   // Roman
   { id: 'samian', tier: 'roman', name: 'Samian ware sherd', era: '1st–2nd century AD',

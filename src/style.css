@@ -62,7 +62,38 @@ html, body {
 .ui-btn.primary { background: #2f7046; border-color: #4f9c68; }
 .ui-btn.primary:hover { background: #378553; }
 
-#btn-cabinet { position: fixed; top: 12px; right: 12px; }
+#top-buttons { position: fixed; top: 12px; right: 12px; display: flex; gap: 8px; }
+.where { font-size: 12px; margin-top: 4px; opacity: 0.85; }
+
+#loading {
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #9fb4c4;
+  color: #1c252c;
+  font-size: 18px;
+  font-weight: 600;
+  z-index: 20;
+  transition: opacity 0.4s;
+}
+#loading.done { opacity: 0; pointer-events: none; }
+
+.map-panel { width: min(960px, 100%); padding: 16px 18px 14px; }
+#map-svg { margin-top: 10px; background: #2a3a32; border-radius: 10px; overflow: hidden; }
+.map-svg { display: block; width: 100%; height: auto; max-height: 62vh; }
+.map-water { fill: #4f6a74; }
+.map-bank { fill: none; stroke: #c9c1a8; stroke-width: 18; }
+.map-bridge { stroke: #e8dcc0; stroke-width: 30; stroke-linecap: round; opacity: 0.8; }
+.map-bridge:hover { stroke: #ffe680; opacity: 1; }
+.map-stairs { cursor: pointer; }
+.map-stairs circle { fill: #2f7046; stroke: #f1ece2; stroke-width: 18; }
+.map-stairs text { fill: #f1ece2; font-size: 130px; font-weight: 600; paint-order: stroke; stroke: #1c252c; stroke-width: 26px; }
+.map-stairs:hover circle, .map-stairs:focus circle { fill: #e8cf3a; }
+.map-you { fill: #e8573a; stroke: #fff; stroke-width: 22; }
+.map-info { font-size: 13px; margin-top: 10px; opacity: 0.9; }
+.map-credit { font-size: 11px; opacity: 0.55; margin-top: 4px; }
 
 #btn-pickup {
   display: none;
@@ -192,5 +223,6 @@ body.touch .keys-hint { display: none; }
 @media (max-width: 520px) {
   #hud { min-width: 0; padding: 8px 10px; }
   .hud-sub { display: none; }
-  #btn-cabinet { padding: 8px 10px; font-size: 13px; }
+  #top-buttons .ui-btn { padding: 8px 10px; font-size: 13px; }
+  #top-buttons { flex-direction: column; align-items: flex-end; }
 }

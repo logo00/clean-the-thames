@@ -12,8 +12,9 @@ A browser game: walk the Thames foreshore between **Putney Bridge and Tower Brid
 | Bank | Vertical river wall, sloped foreshore with small undulations; mud / gravel / sand / chalk patches. |
 | Extent | Putney Bridge → Tower Bridge, both banks. |
 | Scale | **1:1** (~16–17 km of river). Jump points at river stairs to travel between stretches. |
-| River shape | OpenStreetMap bank outlines + bridge positions, fetched once by a script, projected to metres, committed as JSON. Credit "© OpenStreetMap contributors". |
-| Bridges | All ~20 modelled to resemble their real counterparts (span count, arch/suspension/truss form, colours). Shared generators + per-bridge config, custom builds where needed (Tower Bridge, Albert Bridge, etc.). |
+| River shape | OpenStreetMap bank outlines + bridge positions, fetched once by a script, projected to metres, committed as JSON. Credit "© OpenStreetMap contributors". To refresh: `node scripts/fetch-osm.mjs` then `node scripts/build-river.mjs` → `src/data/river.json`. |
+| Travel | Map (M) shows the real river, all 20 bridges and 13 river stairs; pick a stair to travel there. Progress and position are saved. |
+| Bridges | All 20 modelled to resemble their real counterparts (span count, arch/suspension/truss form, colours). Shared generators + per-bridge config in `src/bridges.js` (`CONFIGS`), pier positions from OSM, custom Tower Bridge. |
 | Movement | WASD / arrow keys on desktop; virtual control stick on mobile. Third-person follow camera. |
 | Targeting | Desktop: mouse aims a reticle, click picks up within reach. Mobile: auto-lock nearest item + "Pick up" button. |
 | Loot | Trash fills the bag; empty at bins by river stairs. Chance of a special find rises with total trash collected. Tiers: uncommon (pipe stems, Victorian sherds) → rare (pipe bowls, Delftware) → very rare Elizabethan → extremely rare Roman. Roman finds weighted towards London Bridge, Elizabethan towards Bankside. |

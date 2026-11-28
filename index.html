@@ -17,13 +17,18 @@
         <span id="bag-text">0 / 30</span>
       </div>
       <div class="stats"><b id="trash-total">0</b> pieces collected · <b id="finds-count">0</b> finds</div>
+      <div class="where" id="where"></div>
       <div class="hud-sub">
-        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · I: cabinet</span>
+        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · I: cabinet · M: map</span>
         <span class="touch-hint">Stick to walk · tap trash or press Pick up · drag to look</span>
       </div>
     </div>
 
-    <button id="btn-cabinet" class="ui-btn" type="button">Finds cabinet</button>
+    <div id="top-buttons">
+      <button id="btn-map" class="ui-btn" type="button">Map</button>
+      <button id="btn-cabinet" class="ui-btn" type="button">Finds cabinet</button>
+    </div>
+    <div id="loading">Loading the river…</div>
     <button id="btn-pickup" class="ui-btn" type="button" disabled>Pick up</button>
 
     <div id="toasts" aria-live="polite"></div>
@@ -47,6 +52,18 @@
         </div>
         <div id="cab-body"></div>
         <div class="cab-detail" id="cab-detail"></div>
+      </div>
+    </div>
+
+    <div id="map" class="modal hidden" role="dialog" aria-modal="true">
+      <div class="panel map-panel">
+        <div class="cabinet-head">
+          <h2>The Thames: Putney to Tower Bridge</h2>
+          <button class="ui-btn" id="map-close" type="button">Close</button>
+        </div>
+        <div id="map-svg"></div>
+        <div class="map-info" id="map-info"></div>
+        <div class="map-credit">River and bridge data © OpenStreetMap contributors</div>
       </div>
     </div>
 

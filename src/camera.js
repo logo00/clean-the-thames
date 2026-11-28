@@ -138,5 +138,14 @@ export function createOrbitCamera({ camera, canvas, stick, blockers = [], ground
     camera.lookAt(focus);
   }
 
-  return { update, reset: () => Object.assign(target, DEFAULTS) };
+  return {
+    update,
+    reset: () => Object.assign(target, DEFAULTS),
+    /** Point the camera from (dx, dz) — a horizontal direction from the player to the camera. */
+    lookFrom(dx, dz, snap = false) {
+      target.yaw = Math.atan2(-dx, -dz);
+      DEFAULTS.yaw = target.yaw;
+      if (snap) cur.yaw = target.yaw;
+    },
+  };
 }

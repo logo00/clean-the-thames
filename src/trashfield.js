@@ -1,61 +1,82 @@
-// Live pickable objects on the foreshore: trash (respawns away from the player)
-// and revealed finds (glinting, waiting to be picked up).
+// Live pickable objects on the foreshore: trash (spawned per river chunk and bank, topped up away
+// from the player) and revealed finds (glinting, waiting to be picked up).
 import * as THREE from 'three';
 import { mulberry32 } from './noise.js';
 import { randomTrash, trashMesh, findMesh } from './items.js';
+import { groundHeight, wrackLineW, mudAt } from './terrain.js';
+import { toWorld, bankAt } from './river.js';
 
-export function createTrashField(scene, foreshore, { count = 380, xRange = 190, isBlocked = () => false } = {}) {
+const PER_METRE = 0.95; // trash pieces per metre of bank
+
+export function createTrashField(scene, { isBlocked = () => false } = {}) {
   const group = new THREE.Group();
   scene.add(group);
   const items = [];
+  const chunks = new Map(); // key -> { s0, s1, side, target }
   const rand = mulberry32(2024);
   let nextId = 1;
+  const xz = [0, 0];
 
-  // a small spinning glint used to mark revealed finds
   const glintGeo = new THREE.OctahedronGeometry(0.06, 0);
   const glintMat = new THREE.MeshBasicMaterial({ color: '#fff6d0' });
 
-  function placeOnGround(mesh, x, z) {
-    const h = foreshore.heightAt(x, z);
+  function place(mesh, s, w, side) {
+    const h = groundHeight(s, w, side);
+    toWorld(s, side * (bankAt(s, side) - w), xz);
     const box = mesh.geometry.boundingBox;
     const sy = mesh.scale.y;
-    mesh.position.set(x, h - box.min.y * sy - (box.max.y - box.min.y) * sy * 0.25, z);
-    return h;
+    mesh.position.set(xz[0], h - box.min.y * sy - (box.max.y - box.min.y) * sy * 0.25, xz[1]);
   }
 
-  function randomSpot(awayFrom, minDist = 0) {
-    for (let tries = 0; tries < 40; tries++) {
-      const x = (rand() * 2 - 1) * xRange;
-      // most trash is stranded along the high-water line by the wall; the rest is spread out
-      const z = rand() < 0.55 ? 1.2 + rand() * 6 : 1.2 + rand() * 30;
-      if (foreshore.heightAt(x, z) < 0.12) continue; // under water
-      if (isBlocked(x, z, 0.6)) continue;
-      if (awayFrom && Math.hypot(x - awayFrom.x, z - awayFrom.z) < minDist) continue;
-      return { x, z };
+  function randomSpot(c, awayFrom, minDist = 0) {
+    for (let tries = 0; tries < 30; tries++) {
+      const s = c.s0 + rand() * (c.s1 - c.s0);
+      // Where the tide leaves it: jammed against the wall, strung along the strandline,
+      // and a thinner scatter everywhere else (very little out on the soft mud).
+      const zone = rand();
+      let w;
+      if (zone < 0.4) w = 0.9 + rand() * rand() * 2.6;
+      else if (zone < 0.75) w = wrackLineW(s, c.side) + (rand() + rand() - 1) * 1.2;
+      else {
+        w = 1.2 + rand() * 30;
+        if (rand() < mudAt(s, w, c.side) * 0.8) continue;
+      }
+      if (w < 0.8) continue;
+      if (groundHeight(s, w, c.side) < 0.12) continue; // under water
+      if (isBlocked(s, w, c.side, 0.6)) continue;
+      if (awayFrom) {
+        toWorld(s, c.side * (bankAt(s, c.side) - w), xz);
+        if (Math.hypot(xz[0] - awayFrom.x, xz[1] - awayFrom.z) < minDist) continue;
+      }
+      return { s, w };
     }
     return null;
   }
 
-  function spawnTrash(x, z) {
-    const { type, variant } = randomTrash(rand);
-    const mesh = trashMesh(type, variant);
-    mesh.rotation.y = rand() * Math.PI * 2;
-    placeOnGround(mesh, x, z);
-    group.add(mesh);
-    const item = { id: nextId++, kind: 'trash', type, variant, mesh, x, z };
+  function addItem(item, s, w, side, key) {
+    place(item.mesh, s, w, side);
+    Object.assign(item, { id: nextId++, s, w, side, key, x: item.mesh.position.x, z: item.mesh.position.z });
     items.push(item);
     return item;
   }
 
-  function spawnFind(x, z, find) {
+  function spawnTrash(c, key, spot) {
+    const { type, variant } = randomTrash(rand);
+    const mesh = trashMesh(type, variant);
+    mesh.rotation.y = rand() * Math.PI * 2;
+    group.add(mesh);
+    return addItem({ kind: 'trash', type, variant, mesh }, spot.s, spot.w, c.side, key);
+  }
+
+  function spawnFind(s, w, side, key, find) {
     const mesh = findMesh(find);
     mesh.rotation.y = rand() * Math.PI * 2;
-    placeOnGround(mesh, x, z);
+    const item = addItem({ kind: 'find', find, mesh }, s, w, side, key);
     const glint = new THREE.Mesh(glintGeo, glintMat);
-    glint.position.set(x, mesh.position.y + 0.25, z);
+    glint.position.set(item.x, mesh.position.y + 0.25, item.z);
+    item.glint = glint;
+    item.baseY = glint.position.y;
     group.add(mesh, glint);
-    const item = { id: nextId++, kind: 'find', find, mesh, glint, x, z, baseY: glint.position.y };
-    items.push(item);
     return item;
   }
 
@@ -66,7 +87,6 @@ export function createTrashField(scene, foreshore, { count = 380, xRange = 190, 
     if (item.glint) group.remove(item.glint);
   }
 
-  /** Closest item to (x, z) within maxDist. */
   function nearest(x, z, maxDist, filter = () => true) {
     let best = null;
     let bestD = maxDist;
@@ -78,26 +98,38 @@ export function createTrashField(scene, foreshore, { count = 380, xRange = 190, 
     return best;
   }
 
-  for (let i = 0; i < count; i++) {
-    const s = randomSpot();
-    if (s) spawnTrash(s.x, s.z);
-  }
-
   let respawnTimer = 0;
   return {
     items,
     spawnFind,
     remove,
     nearest,
-    get trashCount() { return items.filter((i) => i.kind === 'trash').length; },
+    /** Stock a newly loaded stretch of bank. */
+    addChunk(key, s0, s1, side) {
+      const c = { s0, s1, side, target: Math.round((s1 - s0) * PER_METRE) };
+      chunks.set(key, c);
+      for (let i = 0; i < c.target; i++) {
+        const spot = randomSpot(c);
+        if (spot) spawnTrash(c, key, spot);
+      }
+    },
+    /** Forget a stretch that has been unloaded. */
+    removeChunk(key) {
+      chunks.delete(key);
+      for (let i = items.length - 1; i >= 0; i--) if (items[i].key === key) remove(items[i]);
+    },
     update(dt, time, playerPos) {
-      // keep the foreshore stocked: new trash washes up out of sight
+      // keep each loaded stretch stocked: new trash washes up out of sight
       respawnTimer -= dt;
       if (respawnTimer <= 0) {
-        respawnTimer = 1.5;
-        if (this.trashCount < count) {
-          const s = randomSpot(playerPos, 45);
-          if (s) spawnTrash(s.x, s.z);
+        respawnTimer = 0.4;
+        const counts = new Map();
+        for (const it of items) if (it.kind === 'trash') counts.set(it.key, (counts.get(it.key) || 0) + 1);
+        for (const [key, c] of chunks) {
+          if ((counts.get(key) || 0) < c.target) {
+            const spot = randomSpot(c, playerPos, 45);
+            if (spot) { spawnTrash(c, key, spot); break; }
+          }
         }
       }
       for (const it of items) {
