@@ -477,7 +477,7 @@ function tick() {
   world.update(player.root.position, state.s);
   city.update(state.s);
   trash.update(dt, time, player.root.position);
-  orbit.update(dt, player.root.position);
+  orbit.update(dt, player.root.position, false, state.heading, state.speed / 3.2);
   if (window.__camOverride) {
     // debug: free camera for inspecting the world from the console
     const o = window.__camOverride;

@@ -35,7 +35,11 @@ export function createOrbitCamera({ camera, canvas, stick, blockers = [], ground
     target.pitch = THREE.MathUtils.clamp(target.pitch, LIMITS.pitchMin, LIMITS.pitchMax);
     target.dist = THREE.MathUtils.clamp(target.dist, LIMITS.distMin, LIMITS.distMax);
   };
+  // auto-follow: after the player turns the camera by hand, leave it alone for a moment
+  let lastManual = -10;
+  const manual = () => { lastManual = performance.now() / 1000; };
   const orbitBy = (dx, dy) => {
+    manual();
     target.yaw -= dx * 0.006;
     target.pitch += dy * 0.005;
     clampAll();
@@ -105,8 +109,18 @@ export function createOrbitCamera({ camera, canvas, stick, blockers = [], ground
   window.addEventListener('keyup', (e) => keys.delete(e.code));
   window.addEventListener('blur', () => keys.clear());
 
-  function update(dt, playerPos, snap = false) {
+  /**
+   * heading / speed01: the mudlark's walking direction and pace. While walking, the camera swings
+   * round to stay behind them (unless the player has just turned the camera by hand).
+   */
+  function update(dt, playerPos, snap = false, heading = null, speed01 = 0) {
     const turn = (keys.has('KeyQ') || keys.has('PageUp') ? 1 : 0) - (keys.has('KeyE') || keys.has('PageDown') ? 1 : 0);
+    if (turn) manual();
+    if (heading !== null && speed01 > 0.15 && performance.now() / 1000 - lastManual > 2) {
+      let d = heading - target.yaw;
+      d = Math.atan2(Math.sin(d), Math.cos(d));
+      target.yaw += d * Math.min(1, dt * 1.8 * Math.min(1, speed01));
+    }
     const tilt = (keys.has('KeyR') ? 1 : 0) - (keys.has('KeyF') ? 1 : 0);
     target.yaw += turn * dt * 1.8;
     target.pitch += tilt * dt * 1.0;
