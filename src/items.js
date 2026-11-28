@@ -181,6 +181,7 @@ const TRASH_DEFS = [
   // ---- small objects (2)
   {
     id: 'tennisball', name: 'Tennis ball', cls: 'object', weight: 1.2, mat: 'cloth',
+    note: 'a treasure to some dog somewhere, and dearly missed',
     variants: [['#a8b82a', '#d8e84a'], ['#8f9a3a', '#b8c24f']],
     build: ([a, b]) => part(new THREE.IcosahedronGeometry(0.033, 1), a, b),
   },

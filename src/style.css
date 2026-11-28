@@ -135,10 +135,11 @@ html, body {
 .toast {
   background: var(--panel);
   padding: 7px 14px;
-  border-radius: 999px;
+  border-radius: 14px;
   font-size: 13px;
   animation: toast-in 0.2s ease-out;
-  white-space: nowrap;
+  max-width: min(520px, 88vw);
+  text-align: center;
 }
 .toast.warn { background: rgba(140, 50, 30, 0.85); }
 .toast.good { background: rgba(40, 100, 60, 0.85); }

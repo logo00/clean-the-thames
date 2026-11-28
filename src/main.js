@@ -15,6 +15,9 @@ import { RIVER, toWorld, bankAt, frameAt } from './river.js';
 import { groundHeight, mudAt } from './terrain.js';
 import { createTide } from './tide.js';
 import { createWeather } from './weather.js';
+import { createBoats } from './boats.js';
+import { createWildlife } from './wildlife.js';
+import { createMudlarks } from './npcs.js';
 import { createAudio } from './audio.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
@@ -67,6 +70,27 @@ const progress = loadProgress();
 const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a), level: () => tide.level });
 const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
 const city = createCity(scene, { loadR: quality.loadR });
+
+// boat wakes: each one lifts the water at the shore for a few seconds
+const wakes = [];
+const boats = createBoats(scene, {
+  level: () => tide.level,
+  onWake: (amp, delay) => wakes.push({ t0: clock.elapsedTime + delay, amp }),
+});
+const wildlife = createWildlife(scene, { level: () => tide.level });
+const mudlarks = createMudlarks(scene, { level: () => tide.level, onGreet: (msg) => ui.toast(msg) });
+function wakeLevel(time) {
+  let extra = 0;
+  for (let i = wakes.length - 1; i >= 0; i--) {
+    const w = wakes[i];
+    const t = time - w.t0;
+    if (t > 14) { wakes.splice(i, 1); continue; }
+    if (t < 0) continue;
+    if (!w.heard) { w.heard = true; audio.wake(w.amp); }
+    extra += w.amp * Math.sin((t / 2.6) * Math.PI * 2) * Math.exp(-t / 4.5);
+  }
+  return extra;
+}
 const landmarks = buildLandmarks(scene);
 const look = { ...DEFAULT_LOOK, ...(progress.look || {}) };
 const player = buildPlayer(scene, look);
@@ -261,7 +285,7 @@ function collect(item) {
       trash.spawnFind(s, w, item.side, item.key, find);
       ui.toast('Something is glinting in the mud…', 'good');
     } else {
-      ui.toast(`+ ${item.type.name}`);
+      ui.toast(item.type.note ? `+ ${item.type.name}: ${item.type.note}` : `+ ${item.type.name}`);
     }
   } else {
     const f = item.find;
@@ -387,7 +411,7 @@ function tick() {
   const time = clock.elapsedTime;
   watchPerformance(rawDt);
   tide.update(dt);
-  water.setLevel(tide.level);
+  water.setLevel(tide.level + wakeLevel(time));
 
   // Movement relative to the camera's view.
   const input = modalOpen() ? { x: 0, y: 0 } : controls.vector;
@@ -475,6 +499,12 @@ function tick() {
   }
 
   world.update(player.root.position, state.s);
+  {
+    const rpNow = world.riverPos(state.x, state.z);
+    boats.update(dt, time, { s: rpNow.s, d: rpNow.d });
+    wildlife.update(dt, time, { s: state.s, side: state.side, x: state.x, z: state.z });
+    mudlarks.update(dt, { s: state.s, side: state.side, x: state.x, z: state.z }, 1 - tide.fraction);
+  }
   city.update(state.s);
   trash.update(dt, time, player.root.position);
   orbit.update(dt, player.root.position, false, state.heading, state.speed / 3.2);
@@ -598,4 +628,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks };

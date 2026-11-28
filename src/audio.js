@@ -154,6 +154,8 @@ export function createAudio() {
       nextGull -= dt;
       if (nextGull <= 0) { gull(); nextGull = 8 + Math.random() * 20; }
     },
+    /** A boat's wake breaking on the beach. */
+    wake(amp) { if (ctx) wave(Math.min(0.12, 0.03 + amp * 0.3)); },
     step(onMud) {
       if (onMud) burst({ dur: 0.12, type: 'lowpass', freq: 420, q: 2, gain: 0.25 });
       else burst({ dur: 0.07, type: 'highpass', freq: 1800 + Math.random() * 800, q: 0.7, gain: 0.12 });
