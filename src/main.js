@@ -510,6 +510,52 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyX') startWork(1);
   if (e.code === 'KeyG') startWork(2);
 });
+// ---------------------------------------------------------------- whistling and humming
+const whistleBtn = document.getElementById('btn-whistle');
+let tuneUntil = 0;
+const REPLIES = ['Someone whistles back from along the beach.', 'A mudlark hums along for a bar or two.', '“Lovely tune!” calls a mudlark.', 'Another mudlark picks up the tune.'];
+function floatNote(sym) {
+  // a little note rising from the player's head
+  const v = player.root.position.clone();
+  v.y += 2;
+  v.project(camera);
+  if (v.z > 1) return;
+  const el = document.createElement('div');
+  el.className = 'fx-note';
+  el.textContent = sym;
+  el.style.left = `${(v.x * 0.5 + 0.5) * window.innerWidth + (Math.random() - 0.5) * 30}px`;
+  el.style.top = `${(-v.y * 0.5 + 0.5) * window.innerHeight}px`;
+  document.body.appendChild(el);
+  el.animate([{ transform: 'translate(-50%, 0)', opacity: 0 }, { transform: 'translate(-50%, -20px)', opacity: 1, offset: 0.2 }, { transform: 'translate(-30%, -70px)', opacity: 0 }],
+    { duration: 1600, easing: 'ease-out' }).onfinish = () => el.remove();
+}
+function playTune(kind) {
+  const now = performance.now() / 1000;
+  if (now < tuneUntil || modalOpen()) return;
+  const len = audio.tune(kind);
+  if (!len) return;
+  tuneUntil = now + len + 0.3;
+  whistleBtn.classList.add('on');
+  setTimeout(() => whistleBtn.classList.remove('on'), (len + 0.3) * 1000);
+  const syms = kind === 'whistle' ? ['♪', '♫', '♬'] : ['♩', '♪'];
+  for (let i = 0; i < Math.ceil(len / 0.45); i++) setTimeout(() => floatNote(syms[i % syms.length]), i * 450);
+  // a mudlark nearby sometimes answers
+  const near = mudlarks.figures.some((f) => Math.hypot(f.root.position.x - state.x, f.root.position.z - state.z) < 30);
+  if (near && Math.random() < 0.5) {
+    setTimeout(() => { audio.tune(kind); ui.toast(REPLIES[Math.floor(Math.random() * REPLIES.length)]); }, (len + 0.8) * 1000);
+  }
+}
+window.addEventListener('keydown', (e) => {
+  if (e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+  if (e.code === 'KeyH') playTune('whistle');
+  if (e.code === 'KeyJ') playTune('hum');
+});
+// tap to whistle; press and hold (or shift-click) to hum
+let holdTimer = 0, held = false;
+whistleBtn.addEventListener('pointerdown', () => { held = false; holdTimer = setTimeout(() => { held = true; playTune('hum'); }, 500); });
+for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) whistleBtn.addEventListener(ev, () => clearTimeout(holdTimer));
+whistleBtn.addEventListener('click', (e) => { if (!held) playTune(e.shiftKey ? 'hum' : 'whistle'); held = false; });
+whistleBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 document.getElementById('btn-scrape').addEventListener('click', () => startWork(1));
 document.getElementById('btn-dig').addEventListener('click', () => startWork(2));
 

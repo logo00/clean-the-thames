@@ -358,7 +358,13 @@ body { -webkit-touch-callout: none; }
 .rep-line { font-size: 11px; margin-top: 3px; color: #e8d69a; }
 #dig-buttons { position: fixed; right: max(18px, env(safe-area-inset-right)); bottom: max(150px, calc(env(safe-area-inset-bottom) + 150px)); display: none; flex-direction: column; gap: 8px; z-index: 3; }
 #dig-buttons .ui-btn { min-width: 84px; }
-body.permit-1 #dig-buttons { display: flex; }
+#dig-buttons { display: flex; }
+#btn-scrape { display: none; }
+body.permit-1 #btn-scrape { display: block; }
+#dig-buttons .key { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid rgba(241, 236, 226, 0.45); border-radius: 4px; font-size: 11px; line-height: 16px; opacity: 0.85; }
+body.touch #dig-buttons .key { display: none; }
+#btn-whistle { min-width: 0 !important; }
+#btn-whistle.on { background: rgba(47, 112, 70, 0.85); }
 #btn-dig { display: none; }
 body.permit-2 #btn-dig { display: block; }
 body:not(.touch) #dig-buttons { bottom: 20px; flex-direction: row; }
@@ -402,8 +408,13 @@ body.permit-2 .permit2-hint { display: inline; }
 #find-card.glow-4 { animation: card-glow 0.7s ease-in-out infinite; }
 @keyframes card-glow { 0%, 100% { box-shadow: 0 0 18px 2px var(--glow); } 50% { box-shadow: 0 0 46px 12px var(--glow); } }
 #fps {
-  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  /* bottom-left corner, clear of the messages that pop up at the top centre */
+  position: fixed; left: max(12px, env(safe-area-inset-left)); bottom: max(10px, env(safe-area-inset-bottom));
   padding: 3px 8px; border-radius: 6px; background: rgba(10, 20, 30, 0.55); color: #cfe; font: 11px/1.3 ui-monospace, monospace;
   z-index: 6; cursor: pointer; user-select: none;
 }
 #fps.good { color: #9fe39a; } #fps.ok { color: #f0d070; } #fps.bad { color: #ff8a7a; }
+/* on touch screens the joystick has the bottom-left corner: sit at the very bottom, centred */
+body.touch #fps { left: 50%; transform: translateX(-50%); bottom: max(4px, env(safe-area-inset-bottom)); }
+/* a note floating up from the player while they whistle or hum */
+.fx-note { position: fixed; font-size: 22px; color: #fff3c0; text-shadow: 0 1px 3px rgba(0, 0, 0, 0.6); pointer-events: none; z-index: 5; }
