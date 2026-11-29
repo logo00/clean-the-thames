@@ -356,7 +356,9 @@ else progress.permit = 0;
 progress.permit = Math.min(progress.permit || 0, 1); // one permit: the Standard Foreshore Permit
 progress.searchPermit = hasSearchPermit() ? (progress.searchPermit || Date.now()) : null;
 function explainRules() {
-  if (progress.permitApplied || hasSearchPermit()) return;
+  // holders who never saw the permit card (e.g. granted it by an update) get it now, once
+  if (hasSearchPermit()) { if (!progress.permitCardShown) grantSearchPermit(); return; }
+  if (progress.permitApplied) return;
   progress.permitApplied = Date.now();
   saveProgress(progress);
   ui.showInfo({
@@ -368,7 +370,8 @@ function explainRules() {
   });
 }
 function grantSearchPermit() {
-  progress.searchPermit = Date.now();
+  progress.searchPermit = progress.searchPermit || Date.now();
+  progress.permitCardShown = Date.now();
   progress.permit = Math.max(progress.permit || 0, 1);
   updateRepLine();
   saveProgress(progress);
@@ -754,13 +757,12 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ') playTune('hum');
 });
 const humBtn = document.getElementById('btn-hum');
-// Run: a toggle on touch screens (keyboards use Shift)
+// Run: hold the Run button on touch screens (keyboards hold Shift); the other thumb steers
 const runBtn = document.getElementById('btn-run');
-runBtn.addEventListener('click', () => {
-  controls.runToggle = !controls.runToggle;
-  runBtn.classList.toggle('on', controls.runToggle);
-  runBtn.setAttribute('aria-pressed', String(controls.runToggle));
-});
+const setRun = (on) => { controls.runToggle = on; runBtn.classList.toggle('on', on); runBtn.setAttribute('aria-pressed', String(on)); };
+runBtn.addEventListener('pointerdown', (e) => { e.preventDefault(); setRun(true); try { runBtn.setPointerCapture(e.pointerId); } catch { /* keep running until release */ } });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) runBtn.addEventListener(ev, () => setRun(false));
+runBtn.addEventListener('contextmenu', (e) => e.preventDefault());
 whistleBtn.addEventListener('click', () => playTune('whistle'));
 humBtn.addEventListener('click', () => playTune('hum'));
 document.getElementById('btn-scrape').addEventListener('click', () => startWork(1));

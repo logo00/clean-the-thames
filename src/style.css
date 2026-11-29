@@ -453,5 +453,5 @@ body.touch #btn-climb .key { display: none; }
 
 /* ---------- Run toggle (touch screens only) ---------- */
 #btn-run { display: none; }
-body.touch #btn-run { display: block; }
+body.touch #btn-run { display: block; touch-action: none; user-select: none; -webkit-user-select: none; }
 #btn-run.on { background: rgba(200, 110, 30, 0.9); border-color: #f0a050; }
