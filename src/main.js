@@ -31,6 +31,8 @@ import { createEvents } from './events.js';
 import { createEndFog } from './endfog.js';
 import { buildPutney } from './putney.js';
 import { buildRiverside } from './riverside.js';
+import { buildRiverside2 } from './riverside2.js';
+import { createLadders } from './ladders.js';
 import { setNightLevel } from './lamps.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
@@ -102,6 +104,7 @@ const wildlife = createWildlife(scene, { level: () => tide.level });
 const moorings = createMoorings(scene, { level: () => tide.level });
 const traffic = createTraffic(scene);
 const sunbathers = createSunbathers(scene, { level: () => tide.level, sunny: () => weather.label === 'sunny' });
+const ladders = createLadders(scene);
 const mudlarks = createMudlarks(scene, { level: () => tide.level, onGreet: (msg) => ui.toast(msg) });
 // how busy it sounds: the middle of town (Westminster to London Bridge) is loudest, road bridges
 // add their own traffic, trains rumble over railway bridges, and the Putney reach has rowing crews
@@ -116,6 +119,94 @@ function soundOfPlace(s) {
   return { traffic, train: trafficTrain(), rowing };
 }
 const trafficTrain = () => traffic.trainNear;
+// ---------------------------------------------------------------- tide safety
+// As the tide comes in you're told to leave the foreshore by the stairs, a slipway or a ladder.
+// Near one of those you can climb out and wait on the embankment until the water drops. Anyone
+// still down there at high water gets cut off and rescued by the RNLI, and loses all their reputation.
+const climbBtn = document.getElementById('btn-climb');
+const tideEl = document.querySelector('.tide-row');
+const fadeEl = document.getElementById('fade');
+function exitsNear() {
+  const out = [];
+  for (const st of world.stairs) {
+    if (st.kind === 'bin' || !st.arrival) continue;
+    const [x, z] = toWorld(st.arrival.s, st.side * (bankAt(st.arrival.s, st.side) - st.arrival.w));
+    out.push({ x, z, s: st.arrival.s, w: st.arrival.w, side: st.side, name: st.name });
+  }
+  for (const l of ladders.exits) out.push({ x: l.x, z: l.z, s: l.s, w: 1.2, side: l.side, name: 'a ladder' });
+  return out;
+}
+function nearestExit(maxD = Infinity) {
+  let best = null, bd = maxD;
+  for (const e of exitsNear()) { const d = Math.hypot(e.x - state.x, e.z - state.z); if (d < bd) { bd = d; best = e; } }
+  return best;
+}
+/** Skip the clock on until the tide has turned and dropped back a way (while you wait up top). */
+function waitForTide() {
+  const secs = (tide.falling ? 0 : tide.untilTurn) + 380;
+  tide.update(secs);
+  daylight.update(secs);
+}
+function fadeThrough(fn) {
+  fadeEl.classList.add('on');
+  setTimeout(() => { fn(); setTimeout(() => fadeEl.classList.remove('on'), 350); }, 700);
+}
+function climbOut() {
+  const e = nearestExit(8);
+  if (!e || state.rescuing) return;
+  climbBtn.classList.add('hidden');
+  fadeThrough(() => {
+    waitForTide();
+    placeAt(e.s, e.w, e.side);
+    ui.toast('You wait up on the embankment with a cup of tea until the tide turns and the foreshore reappears.', 'good');
+  });
+}
+climbBtn.addEventListener('click', climbOut);
+window.addEventListener('keydown', (e) => { if (e.code === 'KeyC' && !climbBtn.classList.contains('hidden')) climbOut(); });
+
+function rnliRescue() {
+  state.rescuing = true;
+  climbBtn.classList.add('hidden');
+  audio.find('georgian');
+  fadeThrough(() => {
+    const lost = progress.rep || 0;
+    progress.rep = 0;
+    stats.rescues = (stats.rescues || 0) + 1;
+    waitForTide();
+    const j0 = RIVER.jumps[0];
+    const e = nearestExit() || { s: j0.s + 4, w: 2, side: j0.side === 'north' ? 1 : -1 };
+    placeAt(e.s, e.w, e.side);
+    updateRepLine();
+    saveProgress(progress);
+    state.rescuing = false;
+    ui.showInfo({
+      tag: 'RNLI rescue', color: '#f07a1e', title: 'Cut off by the tide',
+      sub: `The lifeboat crew from Tower station brought you ashore · −${lost} reputation`,
+      text: 'The Thames rises up to seven metres here, fast, and the foreshore disappears. An RNLI crew picked you up and landed you safely, but you’ve lost all your reputation (your permits stay). Always know your way off before the tide turns. In real life, if you or someone else is in trouble on the river, call 999 and ask for the Coastguard.',
+      button: 'Lesson learned',
+    });
+  });
+}
+
+function tideSafety(time, f) {
+  const rising = !tide.falling;
+  const frac = tide.fraction;
+  const onBeach = !!f && !state.rescuing && !modalOpen();
+  const exit = onBeach ? nearestExit(8) : null;
+  climbBtn.classList.toggle('hidden', !(onBeach && exit && rising && frac > 0.45));
+  tideEl.classList.toggle('danger', rising && frac > 0.75);
+  if (!onBeach || !rising) { state.tideWarned = 0; return; }
+  const mins = Math.max(1, Math.round(tide.untilTurn / 60));
+  if (frac > 0.55 && time - (state.lastTideWarn || -99) > (frac > 0.78 ? 15 : 45)) {
+    state.lastTideWarn = time;
+    ui.toast(frac > 0.78
+      ? `Leave the foreshore now! High water in ${mins} min. Get to stairs, a slipway or a ladder.`
+      : 'The tide is coming in. Start making your way towards stairs, a slipway or a ladder.', 'warn');
+  }
+  // still down here as high water arrives: cut off
+  if (frac > 0.93 && !exit) rnliRescue();
+}
+
 function wakeLevel(time) {
   let extra = 0;
   for (let i = wakes.length - 1; i >= 0; i--) {
@@ -131,6 +222,7 @@ function wakeLevel(time) {
 const landmarks = buildLandmarks(scene);
 buildPutney(scene);
 buildRiverside(scene);
+buildRiverside2(scene);
 const look = { ...DEFAULT_LOOK, ...(progress.look || {}) };
 const player = buildPlayer(scene, look);
 const controls = createControls({
@@ -248,7 +340,40 @@ document.getElementById('title-start').addEventListener('click', () => {
   lookPreview.stop();
   progress.look = { ...look };
   saveProgress(progress);
+  explainRules();
 });
+
+// ---------------------------------------------------------------- the rules of the foreshore
+// Anyone may pick up litter. Taking anything else home (anything you'd put in your pocket) needs a
+// foreshore permit from the Port of London Authority. New players apply when they first arrive, and
+// the permit comes through once they've shown willing by clearing two bags of litter.
+const BAGS_FOR_PERMIT = 2;
+const hasSearchPermit = () => !!progress.searchPermit;
+// players from before the rule who have already emptied two bags simply have one
+if (!progress.searchPermit && (progress.stats?.bags || 0) >= BAGS_FOR_PERMIT) progress.searchPermit = Date.now();
+function explainRules() {
+  if (progress.permitApplied || hasSearchPermit()) return;
+  progress.permitApplied = Date.now();
+  saveProgress(progress);
+  ui.showInfo({
+    tag: 'The rules of the foreshore', color: '#5f9fd0', title: 'You’ve applied for a foreshore permit',
+    sub: 'Issued by the Port of London Authority',
+    text: 'Anyone can come down to the Thames foreshore and pick up litter: thank you! But taking anything else home, anything you’d put in your pocket, needs a permit, and anything over 300 years old must be reported. '
+      + `Your application is in. While it’s processed, clear ${BAGS_FOR_PERMIT} bags of litter (empty your bag at a green BAG DROP bin) and your permit will arrive. Until then, if something glints in the mud, admire it and leave it where it lies.`,
+    button: 'Understood',
+  });
+}
+function grantSearchPermit() {
+  progress.searchPermit = Date.now();
+  saveProgress(progress);
+  audio.find('elizabethan');
+  ui.showInfo({
+    tag: 'Permit granted', color: '#d8b45a', title: 'Your foreshore permit has arrived',
+    sub: 'Port of London Authority · search on the surface',
+    text: 'Thank you for clearing the litter. You may now pick up finds lying on the surface of the foreshore and take them home for your cabinet, as long as you record anything significant with the Finds Liaison Officer. Keep clearing litter to earn the right to scrape, and later to dig.',
+    button: 'Thank you',
+  });
+}
 document.getElementById('set-help').addEventListener('click', () => { document.getElementById('settings').classList.add('hidden'); showTitle(); });
 document.getElementById('hud-toggle').addEventListener('click', (e) => {
   const hud = document.getElementById('hud');
@@ -335,6 +460,11 @@ function warnBagFull(time) {
 
 function requestPickup(item) {
   if (modalOpen() || state.pick) return;
+  if (item.kind === 'find' && !hasSearchPermit()) {
+    const left = Math.max(0, BAGS_FOR_PERMIT - (stats.bags || 0));
+    ui.toast(`No permit yet: leave it where it lies. Clear ${left} more bag${left === 1 ? '' : 's'} of litter and your permit will arrive.`, 'warn');
+    return;
+  }
   if (!bagHasRoomFor(item)) { warnBagFull(clock.elapsedTime); return; }
   state.goal = item;
 }
@@ -432,7 +562,7 @@ function collect(item) {
       const s = item.s + (Math.random() - 0.5) * 0.7;
       const w = Math.max(0.8, item.w + (Math.random() - 0.5) * 0.7);
       trash.spawnFind(s, w, item.side, item.key, find);
-      ui.toast('Something is glinting in the mud…', 'good');
+      ui.toast(hasSearchPermit() ? 'Something is glinting in the mud…' : 'Something is glinting in the mud… but without a permit, you must leave it.', 'good');
     } else {
       ui.toast(item.type.note ? `+ ${item.type.name}: ${item.type.note}` : `+ ${item.type.name}`);
     }
@@ -632,6 +762,8 @@ function emptyBagIfAtBin(time) {
   progress.emptied += n;
   addRep(3);
   stats.bags += 1;
+  if (!hasSearchPermit() && stats.bags >= BAGS_FOR_PERMIT) setTimeout(grantSearchPermit, 900);
+  else if (!hasSearchPermit()) ui.toast(`${BAGS_FOR_PERMIT - stats.bags} more bag${BAGS_FOR_PERMIT - stats.bags === 1 ? '' : 's'} of litter and your permit will come through.`);
   goalEvent({ type: 'bag' });
   progress.bag = [];
   saveProgress(progress);
@@ -790,11 +922,11 @@ function tick() {
 
   // if the incoming tide has covered where you stand, it nudges you up the beach
   const fNow = footing(state.x, state.z);
-  if (fNow && fNow.deep && !state.pick) {
+  if (fNow && fNow.deep && !state.pick && !state.rescuing) {
     const [x, z] = toWorld(fNow.s, fNow.side * (bankAt(fNow.s, fNow.side) - Math.max(0.8, fNow.w - 1.6 * dt)));
     state.x = x; state.z = z;
-    if (time - (state.lastTideWarn || -10) > 6) { state.lastTideWarn = time; ui.toast('The tide is coming in!', 'warn'); }
   }
+  tideSafety(time, fNow);
 
   // footsteps
   state.stepDist = (state.stepDist || 0) + state.speed * dt;
@@ -837,6 +969,7 @@ function tick() {
     boats.update(dt, time, { s: rpNow.s, d: rpNow.d });
     wildlife.update(dt, time, { s: state.s, side: state.side, x: state.x, z: state.z });
     moorings.update(state.s, time);
+    ladders.update(state.s);
     traffic.update(time, state.s);
     sunbathers.update(state.s);
     mudlarks.update(dt, { s: state.s, side: state.side, x: state.x, z: state.z }, 1 - tide.fraction);

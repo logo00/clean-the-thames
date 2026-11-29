@@ -440,3 +440,13 @@ body.touch #fps { left: 50%; transform: translateX(-50%); bottom: max(4px, env(s
 .set-thumbs { display: flex; flex-wrap: wrap; gap: 4px; }
 .set-thumbs img, .set-thumbs .q { width: 34px; height: 34px; border-radius: 4px; background: rgba(0,0,0,0.25); }
 .set-thumbs .q { display: inline-flex; align-items: center; justify-content: center; opacity: 0.5; font-size: 14px; }
+
+/* ---------- Tide safety ---------- */
+#btn-climb { position: fixed; left: 50%; transform: translateX(-50%); bottom: max(90px, calc(env(safe-area-inset-bottom) + 90px)); z-index: 4; background: #b8502a; border-color: #f08a5a; font-size: 15px; padding: 10px 18px; }
+#btn-climb.hidden { display: none; }
+#btn-climb .key { display: inline-block; margin-left: 6px; padding: 0 5px; border: 1px solid rgba(255,255,255,0.5); border-radius: 4px; font-size: 11px; }
+body.touch #btn-climb .key { display: none; }
+#fade { position: fixed; inset: 0; background: #0a0f14; opacity: 0; pointer-events: none; transition: opacity 0.6s; z-index: 14; }
+#fade.on { opacity: 1; }
+.tide-row.danger #tide-text { color: #ff8a6a; font-weight: 600; }
+.tide-row.danger .tide-bar { box-shadow: 0 0 0 1px #ff6a4a; }

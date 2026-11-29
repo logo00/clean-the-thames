@@ -11,6 +11,18 @@ export const CELL = 2;         // terrain polygon size near the banks
 export const DENSE_W = 90;     // modelled foreshore/bed width at full resolution
 export const BED_Y = -5.5;
 
+/**
+ * The mouth of the River Wandle, on the south bank just upstream of Wandsworth Bridge: the river wall
+ * is breached for `half` metres either side of `s`, a walled channel runs `len` metres inland (see
+ * riverside2.js) and a shallow trickle channel is cut through the foreshore mud down to the Thames.
+ */
+export const WANDLE = {
+  s: (RIVER.bridges.find((b) => b.name === 'Wandsworth Bridge')?.s ?? 2371) - 325,
+  half: 6,
+  len: 118,
+  island: { ds: 26, w: 27, r: 7 },   // the little reed island in the Wandle delta
+};
+
 const noiseA = createNoise2D(7);
 const noiseB = createNoise2D(13);
 const noiseW = createNoise2D(29);
@@ -68,7 +80,19 @@ export function rawHeight(s, w, side) {
   const broad = fbm(noiseA, s * 0.035 + o, w * 0.05, 4) * 0.6;
   const small = noiseB(s * 0.3 + o, w * 0.3) * 0.13;
   const mud = mudAt(s, w, side);
-  return base + (broad * (1 - 0.5 * mud) + small * (1 - 0.85 * mud)) * smoothstep(0, 3, w) - 0.06 * mud;
+  let h = base + (broad * (1 - 0.5 * mud) + small * (1 - 0.85 * mud)) * smoothstep(0, 3, w) - 0.06 * mud;
+  if (side < 0) {
+    // the Wandle's trickle channel through the mud, and its reed island
+    const ds = s - WANDLE.s;
+    if (ds > -16 && ds < 16 && w < 80) {
+      const band = 1 - smoothstep(WANDLE.half - 1, WANDLE.half + 5, Math.abs(ds));
+      h -= 0.62 * band * smoothstep(80, 52, w);
+    }
+    const iw = w - WANDLE.island.w, is = ds - WANDLE.island.ds;
+    const q = (is * is + iw * iw) / (WANDLE.island.r * WANDLE.island.r);
+    if (q < 9) h += 0.75 * Math.exp(-q);
+  }
+  return h;
 }
 
 /**

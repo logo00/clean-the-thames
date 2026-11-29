@@ -109,9 +109,11 @@ export function buildPutney(scene) {
   }
 
   // ---- the two churches at the ends of Putney Bridge
-  const church = (lat, lon, h, w, a, b) => {
-    const [x, z] = proj(lat, lon);
-    const rv = toRiver(x, z, {});
+  // churches stand at either end of the bridge: snapped to their own bank (the map's lat/lon can
+  // land in the river), set back a little from the wall
+  const church = (lat, lon, h, w, a, b, bank, setback) => {
+    const rv = toRiver(...proj(lat, lon), {});
+    const [x, z] = toWorld(rv.s, bank * (bankAt(rv.s, bank) + setback));
     const yaw = headingAt(rv.s);
     const parts = [
       new THREE.BoxGeometry(w, h, w).translate(0, h / 2, 0),                    // the tower
@@ -129,8 +131,8 @@ export function buildPutney(scene) {
     m.castShadow = true;
     group.add(m);
   };
-  church(51.46705, -0.21363, 22, 6, '#8a8272', '#c2b9a4');   // St Mary's, Putney
-  church(51.46963, -0.21226, 29, 7, '#7a7466', '#b8b09c');   // All Saints, Fulham
+  church(51.46705, -0.21363, 22, 6, '#8a8272', '#c2b9a4', -1, 22);   // St Mary's, Putney (south)
+  church(51.46963, -0.21226, 29, 7, '#7a7466', '#b8b09c', 1, 28);    // All Saints, Fulham (north)
 
   scene.add(group);
   return group;

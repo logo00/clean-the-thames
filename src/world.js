@@ -3,7 +3,7 @@
 import * as THREE from 'three';
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RIVER, toWorld, toRiver, bankAt, clampS } from './river.js';
-import { rawHeight, groundHeight, heightAtRiver, groundColor, WALL_TOP, CELL, DENSE_W } from './terrain.js';
+import { rawHeight, groundHeight, heightAtRiver, groundColor, WALL_TOP, CELL, DENSE_W, WANDLE } from './terrain.js';
 import { surfaceMaterial, boxUV, verticalGradient } from './geometry.js';
 import { makeGrainTexture, makeStoneBlockTexture, makePavingTexture, makeWoodTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
@@ -157,7 +157,10 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
   function wallPieces(s0, s1, side) {
     const sideName = side > 0 ? 'north' : 'south';
     const gaps = RIVER.jumps.filter((j) => j.kind === 'slipway' && j.side === sideName && j.s + SLIP_HALF > s0 && j.s - SLIP_HALF < s1)
-      .map((j) => [j.s - SLIP_HALF, j.s + SLIP_HALF]).sort((a, b) => a[0] - b[0]);
+      .map((j) => [j.s - SLIP_HALF, j.s + SLIP_HALF]);
+    // the mouth of the Wandle breaches the south wall
+    if (side < 0 && WANDLE.s + WANDLE.half > s0 && WANDLE.s - WANDLE.half < s1) gaps.push([WANDLE.s - WANDLE.half, WANDLE.s + WANDLE.half]);
+    gaps.sort((a, b) => a[0] - b[0]);
     const pieces = [];
     let a = s0;
     for (const [g0, g1] of gaps) { if (g0 - a > 0.3) pieces.push([a, g0]); a = Math.max(a, g1); }
@@ -173,10 +176,19 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
       out.other.push(...w.other);
     }
     // the city ground behind the walkway runs on unbroken
-    const land = buildRibbon(s0, s1, side, [[-16, WALL_TOP - 0.02], [-400, WALL_TOP - 0.02]], mats.ground, {
+    const landOpts = {
       stepS: 8, uvScale: 4,
       colorFn: (y, w, o, k) => stopColor([[-400, '#7d7a72'], [-16, '#8f8b82']], w, o, k),
-    });
+    };
+    const landAt = (a, b, w0) => buildRibbon(a, b, side, [[w0, WALL_TOP - 0.02], [-400, WALL_TOP - 0.02]], mats.ground, landOpts);
+    const land = [];
+    // ...except where the Wandle's channel runs inland (the ground there starts beyond its end)
+    const wg0 = Math.max(s0, WANDLE.s - WANDLE.half), wg1 = Math.min(s1, WANDLE.s + WANDLE.half);
+    if (side < 0 && wg1 - wg0 > 0.3) {
+      if (wg0 - s0 > 0.3) land.push(...landAt(s0, wg0, -16));
+      land.push(...landAt(wg0, wg1, -WANDLE.len));
+      if (s1 - wg1 > 0.3) land.push(...landAt(wg1, s1, -16));
+    } else land.push(...landAt(s0, s1, -16));
     for (const m of land) m.castShadow = false;
     out.other.push(...land);
     return out;

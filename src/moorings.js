@@ -9,6 +9,7 @@ import { groundHeight, WALL_TOP } from './terrain.js';
 import { mulberry32 } from './noise.js';
 import { glowPoints } from './lamps.js';
 import { hmsBelfast } from './landmarks2.js';
+import { wasteBarge, buildWasteJetty, tattershallCastle, WASTE_SITES } from './riverside2.js';
 
 const bridgeS = (name) => RIVER.bridges.find((b) => b.name === name)?.s ?? 0;
 const jumpS = (name) => RIVER.jumps.find((j) => j.name === name)?.s ?? 0;
@@ -58,6 +59,14 @@ const PIERS = [
   const KX = 111320 * Math.cos((51.49 * Math.PI) / 180), KZ = 110574;
   const r = toRiver((-0.0813 + 0.15) * KX, -(51.5066 - 51.49) * KZ, {});
   if (r.s > 30 && r.s < RIVER.length - 30) SITES.push({ kind: 'ship', name: 'HMS Belfast', s: r.s, side: -1, w: 52, range: 900 });
+}
+// waste transfer stations: a jetty with a crane and conveyor, and tiers of lighters loaded with yellow skips
+for (const w of WASTE_SITES) SITES.push({ kind: 'wastebarges', name: w.name, s: w.s, side: w.side, w: w.w, range: 800 });
+// the Tattershall Castle, a paddle steamer turned floating pub, on Victoria Embankment (north bank)
+{
+  const KX = 111320 * Math.cos((51.49 * Math.PI) / 180), KZ = 110574;
+  const r = toRiver((-0.1225 + 0.15) * KX, -(51.5052 - 51.49) * KZ, {});
+  if (r.s > 30 && r.s < RIVER.length - 30) SITES.push({ kind: 'steamer', name: 'Tattershall Castle', s: r.s, side: 1, w: 13.5, range: 900 });
 }
 export const PIER_SITES =SITES.filter((x) => x.kind === 'pier');
 /** True where a river-bus pier and its gangway take up the foot of the wall. */
@@ -179,6 +188,7 @@ export function createMoorings(scene, { level }) {
     const site = SITES[i];
     const r = mulberry32(i * 977 + 3);
     const boats = [];
+    const extra = []; // fixed colliders (jetty piles)
     const group = new THREE.Group();
     if (site.kind === 'pier') {
       const b = pier(site.name);
@@ -201,6 +211,33 @@ export function createMoorings(scene, { level }) {
       // a warship: floats with a 2 m draft, sits on the mud at low tide, and is solid to walk into
       const b = hmsBelfast();
       boats.push({ ...b, s: site.s, w: site.w, side: site.side, draft: 2 });
+    } else if (site.kind === 'wastebarges') {
+      // a waste transfer jetty, and two tiers of lighters loaded with waste skips alongside its head
+      const j = buildWasteJetty(site.s, site.side);
+      group.add(j.group);
+      extra.push(...j.colliders);
+      for (let k = 0; k < 4; k++) {
+        const b = wasteBarge(r);
+        const row = k % 2, col = Math.floor(k / 2);
+        boats.push({ ...b, s: site.s + (col ? 1 : -1) * (b.L / 2 + 0.8), w: site.w + row * (b.B + 0.5), side: site.side, draft: 1.3 });
+      }
+    } else if (site.kind === 'steamer') {
+      // the Tattershall Castle: floats on the tide, with a brow to the Embankment and mooring dolphins
+      const b = tattershallCastle();
+      const brow = new THREE.Group();
+      brow.add(mesh([box(1, 0.3, 2.4, 0.5, 0, 0, '#3a3e42', '#5a5e60', 1),
+        box(1, 0.06, 0.06, 0.5, 1.1, 1.2, '#b0b4b6', '#e0e4e6'), box(1, 0.06, 0.06, 0.5, 1.1, -1.2, '#b0b4b6', '#e0e4e6')], mats().paint));
+      group.add(brow);
+      boats.push({ ...b, s: site.s, w: site.w, side: site.side, draft: 1.6, brow, browDs: 17, browY: 3.7 });
+      const piles = [];
+      for (const ds of [-b.L / 2 - 3, b.L / 2 + 3]) for (const dw of [site.w - 2, site.w + 2]) {
+        toWorld(site.s + ds, site.side * (bankAt(site.s + ds, site.side) - dw), xz);
+        const c = new THREE.CylinderGeometry(0.45, 0.45, 14, 8).translate(xz[0], WALL_TOP - 5, xz[1]);
+        boxUV(c, 1);
+        verticalGradient(c, '#1a1c1e', '#4a4e50', 0.04);
+        piles.push(c.toNonIndexed());
+      }
+      group.add(mesh(piles, mats().paint));
     } else if (site.kind === 'barges') {
       // a tier: barges tied side by side across the stream, in pairs along it
       for (let k = 0; k < site.n; k++) {
@@ -243,7 +280,7 @@ export function createMoorings(scene, { level }) {
     for (const b of boats) group.add(b.group);
     scene.add(group);
     // footprints that block walking (houseboats sit on the foreshore)
-    const colliders = [];
+    const colliders = [...extra];
     for (const b of boats) {
       for (let d = -b.L / 2; d <= b.L / 2; d += b.B / 2) colliders.push({ s: b.s + d, w: b.w, side: b.side, r: b.B / 2 + 0.3 });
     }
@@ -276,9 +313,10 @@ export function createMoorings(scene, { level }) {
           if (b.brow) {
             // the brow runs from the top of the wall down to the inner edge of the pontoon
             const wIn = b.w - b.B / 2 + 0.3;
-            const top = toWorld(b.s, b.side * (bankAt(b.s, b.side) + 0.5), [0, 0]);
-            const low = toWorld(b.s, b.side * (bankAt(b.s, b.side) - wIn), [0, 0]);
-            const y0 = WALL_TOP + 0.2, y1 = y + 0.85;
+            const bs = b.s + (b.browDs || 0);
+            const top = toWorld(bs, b.side * (bankAt(bs, b.side) + 0.5), [0, 0]);
+            const low = toWorld(bs, b.side * (bankAt(bs, b.side) - wIn), [0, 0]);
+            const y0 = WALL_TOP + 0.2, y1 = y + (b.browY ?? 0.85);
             const run = Math.hypot(low[0] - top[0], low[1] - top[1]);
             b.brow.position.set(top[0], y0, top[1]);
             b.brow.rotation.set(0, Math.atan2(-(low[1] - top[1]), low[0] - top[0]), Math.atan2(y1 - y0, run), 'YZX');

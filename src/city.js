@@ -6,6 +6,7 @@ import { surfaceMaterial } from './geometry.js';
 import { makeWindowTexture, makeLitWindowTexture, makeGlassFacadeTexture, makeGrainTexture, makeWoodTexture } from './textures.js';
 import { onNightLevel } from './lamps.js';
 import { RIVERSIDE_REPLACED } from './riverside.js';
+import { RIVERSIDE2_REPLACED } from './riverside2.js';
 import { mulberry32 } from './noise.js';
 import { WALL_TOP } from './terrain.js';
 import { toRiver, bankAt } from './river.js';
@@ -98,6 +99,7 @@ const REPLACED = [
   [51.5110, -0.1189, 55],    // Somerset House: west wing
   [51.5145, -0.0803, 40],    // the Gherkin
   ...RIVERSIDE_REPLACED,     // the riverside buildings in riverside.js
+  ...RIVERSIDE2_REPLACED,    // pubs, waste stations and Deodar Road in riverside2.js
 ].map(([lat, lon, r]) => [(lon + 0.15) * KX, -(lat - 51.49) * KZ, r]);
 
 function addBuilding(b, batches, rand) {
