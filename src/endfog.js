@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { RIVER, frameAt } from './river.js';
 
 const LAYERS = 9;
-const SPACING = 28;
+const SPACING = 2.5; // the fog bank is 20 m deep (9 curtains, 2.5 m apart)
 
 export function createEndFog(scene, { fogNear, fogFar }) {
   const mat = new THREE.MeshBasicMaterial({ color: '#c4ccc9', transparent: true, opacity: 0.32, depthWrite: false, fog: false, side: THREE.DoubleSide });
@@ -30,12 +30,8 @@ export function createEndFog(scene, { fogNear, fogFar }) {
   }
   const curtains = scene.children.filter((o) => o.geometry === geo);
   return {
-    /** Close the fog in as the player nears either end; keep curtain colours matched to the sky. */
-    update(playerS) {
-      const end = Math.min(playerS, RIVER.length - playerS);
-      const k = THREE.MathUtils.clamp((end - 120) / 600, 0, 1); // 0 right at the end, 1 well away
-      scene.fog.near = 30 + (fogNear - 30) * k;
-      scene.fog.far = 220 + (fogFar - 220) * k;
+    /** Keep the fog curtains matched to the sky. (The scene's own fog stays as normal everywhere.) */
+    update() {
       for (const c of curtains) c.material.color.copy(scene.fog.color);
     },
   };
