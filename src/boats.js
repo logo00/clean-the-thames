@@ -7,6 +7,7 @@ import { boxUV, verticalGradient, surfaceMaterial } from './geometry.js';
 import { makeSoftTexture, makeWindowTexture } from './textures.js';
 import { RIVER, frameAt, toWorld, bankAt } from './river.js';
 import { mulberry32 } from './noise.js';
+import { spansOf } from './bridges.js';
 
 let MATS = null;
 function mats() {
@@ -144,6 +145,56 @@ const BUILDERS = {
     return { group: g, length: 16, beam: 4.6, speed: 7, wake: 0.18, name: 'fireboat' };
   },
 };
+/** A rowing boat: an eight with a cox, or a single sculler. Oars sweep as they go. */
+function rowingBoat(kind) {
+  const eight = kind === 'eight';
+  const L = eight ? 17.5 : 8, seats = eight ? 8 : 1;
+  const hullCol = eight ? ['#c9c2a0', '#f2ecd0'] : ['#d8d8d4', '#ffffff'];
+  const kit = ['#1f3f8f', '#2f5fc0', '#8a1c3a', '#1f6a3a'][Math.floor(Math.random() * 4)];
+  const p = [box(L, 0.35, 0.55, 0, 0.05, 0, ...hullCol, 1), box(L * 0.25, 0.08, 0.3, L * 0.32, 0.26, 0, '#9a9a96', '#c9c9c4', 1)];
+  const oars = [];
+  const oarGeo = (side) => {
+    const g = mergeGeometries([
+      box(0.05, 0.05, 3.4, 0, 0, side * 1.7, '#d8d8d4', '#f2f2ee', 1),
+      box(0.45, 0.04, 0.2, 0, 0, side * 3.3, kit, kit, 1), // blade in club colours
+    ]);
+    g.computeVertexNormals();
+    return g;
+  };
+  const sp = eight ? 1.45 : 0;
+  for (let i = 0; i < seats; i++) {
+    const x = (i - (seats - 1) / 2) * sp - (eight ? 0.8 : 0);
+    p.push(box(0.4, 0.75, 0.42, x, 0.6, 0, kit, kit));                   // rower
+    p.push(box(0.26, 0.26, 0.26, x + 0.02, 1.12, 0, '#c99a78', '#d8aa88')); // head
+    const sides = eight ? [i % 2 ? 1 : -1] : [-1, 1];
+    for (const side of sides) {
+      p.push(box(0.06, 0.06, 0.8, x + 0.4, 0.4, side * 0.4, '#8a8a86', '#b0b0ac', 1)); // rigger
+      const o = new THREE.Mesh(oarGeo(side), mats().paint);
+      o.position.set(x + 0.4, 0.42, side * 0.75);
+      o.userData.side = side;
+      oars.push(o);
+    }
+  }
+  if (eight) {
+    p.push(box(0.4, 0.5, 0.4, -L / 2 + 1.4, 0.45, 0, '#2a2a2a', '#3a3a3a'));  // cox
+    p.push(box(0.24, 0.24, 0.24, -L / 2 + 1.4, 0.82, 0, '#c99a78', '#d8aa88'));
+  }
+  const g = new THREE.Group();
+  g.add(meshOf(p, mats().paint), ...oars);
+  const rate = eight ? 2.6 : 2.1; // strokes every ~2.4 s
+  return {
+    group: g, length: L, beam: 1, speed: eight ? 5 : 3.6, wake: 0.02, name: eight ? 'rowing eight' : 'sculler', small: true,
+    animate(time) {
+      const ph = time * rate;
+      const sweep = Math.sin(ph) * 0.55;               // oars swing fore and aft
+      const lift = Math.cos(ph) > 0 ? 0.0 : 0.12;       // blades out of the water on the recovery
+      for (const o of oars) { o.rotation.y = -o.userData.side * sweep; o.rotation.x = o.userData.side * lift; }
+    },
+  };
+}
+BUILDERS.eight = () => rowingBoat('eight');
+BUILDERS.scull = () => rowingBoat('scull');
+
 const MIX = [['clipper', 3], ['tour', 3], ['tug', 1.2], ['rib', 1], ['lifeboat', 1], ['fireboat', 0.7]];
 
 /** A V of foam trailing behind a boat (Kelvin wake, about 20° either side). */
@@ -167,6 +218,31 @@ function wakeMesh(length, beam) {
   return m;
 }
 
+// navigable spans of each bridge, worked out once
+const SPANS = RIVER.bridges.map((br) => ({ s: br.s, spans: spansOf(br) }));
+const STEER = 160; // start lining up with an arch this far out
+
+/** Where across the river a boat should be at s: its lane, bent to pass through a bridge arch. */
+function laneAt(b, s) {
+  const half = Math.min(bankAt(s, 1), bankAt(s, -1));
+  let d = Math.max(-half + (b.small ? 12 : 25), Math.min(half - (b.small ? 12 : 25), b.lane));
+  let near = null;
+  for (const br of SPANS) if (Math.abs(br.s - s) < STEER && (!near || Math.abs(br.s - s) < Math.abs(near.s - s))) near = br;
+  if (!near) return d;
+  // pick the arch nearest the lane that's wide enough, preferring this boat's side of the river
+  const need = b.beam / 2 + 3;
+  let best = null, bestCost = Infinity;
+  for (const sp of near.spans) {
+    if (sp.half < need) continue;
+    const cost = Math.abs(sp.d - d) + (Math.sign(sp.d) !== Math.sign(b.lane) ? 30 : 0);
+    if (cost < bestCost) { bestCost = cost; best = sp; }
+  }
+  if (!best) return d;
+  const target = Math.max(best.d - best.half + need, Math.min(best.d + best.half - need, d));
+  const k = 0.5 + 0.5 * Math.cos((Math.PI * Math.abs(near.s - s)) / STEER);
+  return d + (target - d) * k;
+}
+
 export function createBoats(scene, { level, onWake }) {
   const rand = mulberry32(((Date.now() / 1000) | 0) % 100000);
   const boats = [];
@@ -177,12 +253,16 @@ export function createBoats(scene, { level, onWake }) {
     const total = MIX.reduce((t, [, w]) => t + w, 0);
     let r = rand() * total, type = 'tour';
     for (const [k, w] of MIX) { r -= w; if (r <= 0) { type = k; break; } }
+    // the Putney reach is the rowing stretch: crews out from the boathouses
+    const rowingWater = playerS < RIVER.sPutney + 2600;
+    if (rowingWater && rand() < 0.5) type = rand() < 0.6 ? 'eight' : 'scull';
     const b = BUILDERS[type]();
     const down = rand() < 0.5; // downstream keeps to the south half, upstream to the north
-    const lane = (down ? -1 : 1) * (22 + rand() * 25);
+    const lane = (down ? -1 : 1) * (b.small ? 14 + rand() * 14 : 22 + rand() * 25);
     // start out of sight, heading towards the player (or anywhere nearby on the first fill)
     const s = initial ? playerS + (rand() * 2 - 1) * RANGE * 0.8 : playerS + (down ? -RANGE : RANGE);
     const wake = wakeMesh(b.length, b.beam);
+    if (b.small) wake.scale.set(0.35, 1, 0.2); // rowing boats leave only a faint trail
     b.group.add(wake);
     scene.add(b.group);
     boats.push({ ...b, type, s, lane, dir: down ? 1 : -1, bob: rand() * 6, waked: false });
@@ -202,13 +282,15 @@ export function createBoats(scene, { level, onWake }) {
         b.s += b.dir * b.speed * dt;
         // keep within the river and clear of the banks
         const s = Math.max(5, Math.min(RIVER.length - 5, b.s));
-        const half = Math.min(bankAt(s, 1), bankAt(s, -1));
-        const d = Math.max(-half + 25, Math.min(half - 25, b.lane));
+        const d = laneAt(b, s);
+        const dAhead = laneAt(b, s + 3);
         frameAt(s, f);
         const [x, z] = toWorld(s, d);
         const lvl = level();
         b.group.position.set(x, lvl + Math.sin(time * 1.3 + b.bob) * 0.06, z);
-        const heading = Math.atan2(-f.tz, f.tx) + (b.dir > 0 ? 0 : Math.PI);
+        b.animate?.(time);
+        // follow the curve of the river, turned a little as it lines up with an arch
+        const heading = Math.atan2(-f.tz, f.tx) + Math.atan2(dAhead - d, 3) + (b.dir > 0 ? 0 : Math.PI);
         b.group.rotation.set(Math.sin(time * 0.9 + b.bob) * 0.012, heading, Math.sin(time * 1.1 + b.bob) * 0.015);
 
         // as it passes, send a wake towards the player's bank

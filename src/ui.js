@@ -112,6 +112,7 @@ export function createUI({ onModalChange } = {}) {
   function showInfo(info) { queueCard({ kind: 'info', ...info }); }
   els.cardClose.addEventListener('click', () => {
     const card = cardQueue.shift();
+    els.card.classList.remove('glow-2', 'glow-3', 'glow-4');
     if (card?.mustReport && card.mode !== 'view') card.onReport?.();
     showNextCard();
   });

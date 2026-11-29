@@ -6,7 +6,7 @@ import { boxUV, verticalGradient, heightGradient, surfaceMaterial, jitter } from
 import { makeGrainTexture, makeWoodTexture, makeSoftTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
 import { groundHeight } from './terrain.js';
-import { toWorld, bankAt, RIVER } from './river.js';
+import { toWorld, bankAt, RIVER, headingAt } from './river.js';
 
 let mats = null;
 function materials() {
@@ -128,6 +128,65 @@ function ribGeometry(radius, seed) {
   return jitter(g, 0.02, seed);
 }
 
+/** A waterlogged log or tree trunk, lying along local x, with a few snapped-off branch stubs. */
+function logGeometry(len, r, seed) {
+  const rand = mulberry32(seed);
+  const bark = ['#1f1912', '#4f4232'];
+  const trunk = new THREE.CylinderGeometry(r * 0.8, r, len, 8, 3).rotateZ(Math.PI / 2);
+  const parts = [part(trunk, bark, 0.8)];
+  // pale end grain where it broke
+  parts.push(part(new THREE.CircleGeometry(r * 0.78, 8).rotateY(Math.PI / 2).translate(len / 2 + 0.01, 0, 0), ['#8a7556', '#a68e68'], 0.5));
+  for (let i = 0; i < 2 + Math.floor(rand() * 3); i++) {
+    const x = (rand() - 0.3) * len * 0.8, a = rand() * Math.PI * 2;
+    const st = new THREE.CylinderGeometry(r * 0.18, r * 0.3, 0.6 + rand() * 0.9, 5).translate(0, r + 0.3, 0);
+    st.rotateX(a).rotateZ((rand() - 0.5) * 0.8).translate(x, 0, 0);
+    parts.push(part(st, bark, 0.8));
+  }
+  return jitter(merge(parts), r * 0.06, seed);
+}
+
+/** Old squared timbers: the stumps of a long-gone jetty or campshed, sticking up out of the mud. */
+function timberStumps(rand) {
+  const wood = ['#1c1610', '#5a4a36'];
+  const parts = [];
+  const n = 2 + Math.floor(rand() * 5);
+  for (let i = 0; i < n; i++) {
+    const h = 0.6 + rand() * 2.0, t = 0.25 + rand() * 0.15;
+    const g = new THREE.BoxGeometry(t, h, t, 1, 3, 1).translate(0, h / 2 - 0.4, 0);
+    g.rotateZ((rand() - 0.5) * 0.5).rotateX((rand() - 0.5) * 0.5);
+    g.translate(i * 1.3 + (rand() - 0.5) * 0.4, 0, (rand() - 0.5) * 0.6);
+    parts.push(part(g, wood, 0.6));
+    // a rusty iron strap or bolt head
+    if (rand() < 0.6) parts.push(part(new THREE.BoxGeometry(t + 0.04, 0.08, t + 0.04).translate(i * 1.3, h * 0.5, 0), RUST, 0.3));
+  }
+  // sometimes a fallen cross-beam
+  if (rand() < 0.5) parts.push(part(new THREE.BoxGeometry(n * 1.3 + 0.4, 0.3, 0.3).rotateY((rand() - 0.5) * 0.3).rotateZ(0.06).translate(n * 0.6, 0.0, 0.5), wood, 0.6));
+  return { geometry: jitter(merge(parts), 0.015, Math.floor(rand() * 99)), n };
+}
+
+/** A big iron wheel: a flanged railway or crane wheel with a heavy hub. */
+function wheelGeometry(seed, r) {
+  const parts = [
+    part(new THREE.CylinderGeometry(r, r, 0.18, 18).rotateX(Math.PI / 2), RUST, 0.5),
+    part(new THREE.CylinderGeometry(r * 1.1, r * 1.1, 0.05, 18).rotateX(Math.PI / 2).translate(0, 0, -0.1), RUST, 0.5),
+    part(new THREE.CylinderGeometry(r * 0.25, r * 0.25, 0.5, 10).rotateX(Math.PI / 2), RUST, 0.5),
+  ];
+  // stub of axle
+  parts.push(part(new THREE.CylinderGeometry(0.08, 0.08, 1.2, 8).rotateX(Math.PI / 2).translate(0, 0, 0.5), RUST, 0.5));
+  return jitter(merge(parts), 0.02, seed);
+}
+
+/** A length of big rusty pipe, open at the ends, lying along local x. */
+function pipeGeometry(seed, len, r) {
+  const outer = new THREE.CylinderGeometry(r, r, len, 12, 2, true).rotateZ(Math.PI / 2);
+  const inner = new THREE.CylinderGeometry(r * 0.9, r * 0.9, len, 12, 2, true).rotateZ(Math.PI / 2);
+  inner.setIndex(Array.from(inner.index.array).reverse()); // face inwards
+  const parts = [part(outer, RUST, 0.8), part(inner, ['#1a120c', '#3a2416'], 0.8)];
+  // a flange on one end
+  parts.push(part(new THREE.TorusGeometry(r * 1.02, 0.08, 4, 14).rotateY(Math.PI / 2).translate(len / 2, 0, 0), RUST, 0.5));
+  return jitter(merge(parts), 0.015, seed);
+}
+
 /**
  * Build the relics for one stretch of one bank. Returns { group, colliders } where each collider is
  * { s, w, side, r } in river coordinates.
@@ -149,6 +208,8 @@ export function buildRelics(s0, s1, side, isFree) {
     }
     return null;
   };
+  // a point t metres along a relic's local x axis (yaw a), back in river coordinates
+  const along = (p, a, t) => { const k = a - headingAt(p.s); return { s: p.s + t * Math.cos(k), w: p.w - side * t * Math.sin(k) }; };
   const place = (mesh, p, sink, tilt = 0.15) => {
     at(p.s, p.w);
     mesh.position.set(xz[0], p.h - sink, xz[1]);
@@ -249,6 +310,51 @@ export function buildRelics(s0, s1, side, isFree) {
         colliders.push({ s: s + Math.sin(dir) * radius, w: w - Math.cos(dir) * radius, side, r: 0.25 });
         colliders.push({ s: s - Math.sin(dir) * radius, w: w + Math.cos(dir) * radius, side, r: 0.25 });
       }
+    }
+  }
+  // driftwood logs and whole tree trunks washed down the river
+  if (rand() < 0.08) {
+    const big = rand() < 0.3;
+    const len = big ? 6 + rand() * 4 : 2.5 + rand() * 3, r = big ? 0.35 + rand() * 0.15 : 0.16 + rand() * 0.12;
+    const p = spot(3, 30, len / 2);
+    if (p) {
+      const mesh = new THREE.Mesh(logGeometry(len, r, Math.floor(rand() * 999)), m.wood);
+      place(mesh, p, r * 0.45, 0.1);
+      const a = mesh.rotation.y;
+      // the log lies along its local x: block walking along its length
+      for (let t = -len / 2; t <= len / 2; t += r * 2 + 0.3) colliders.push({ ...along(p, a, t), side, r: r + 0.15 });
+    }
+  }
+  // stumps of old industrial timberwork poking out of the mud
+  if (rand() < 0.07) {
+    const p = spot(5, 34, 3);
+    if (p) {
+      const { geometry, n } = timberStumps(rand);
+      const mesh = new THREE.Mesh(geometry, m.wood);
+      place(mesh, p, 0, 0.05);
+      const a = mesh.rotation.y;
+      for (let i = 0; i < n; i++) colliders.push({ ...along(p, a, i * 1.3), side, r: 0.35 });
+    }
+  }
+  // now and then, a big lump of metal: an iron wheel half buried, or a length of pipe
+  if (rand() < 0.03) {
+    const p = spot(6, 32, 1);
+    if (p) {
+      const r = 0.45 + rand() * 0.35;
+      const mesh = new THREE.Mesh(wheelGeometry(Math.floor(rand() * 99), r), m.rust);
+      if (rand() < 0.5) { mesh.geometry.rotateX(Math.PI / 2); place(mesh, p, 0.08, 0.25); } // lying flat
+      else place(mesh, p, r * 0.45, 0.35); // on edge, half sunk
+      colliders.push({ s: p.s, w: p.w, side, r: r + 0.1 });
+    }
+  }
+  if (rand() < 0.03) {
+    const len = 2 + rand() * 3.5, r = 0.3 + rand() * 0.45;
+    const p = spot(6, 32, len / 2);
+    if (p) {
+      const mesh = new THREE.Mesh(pipeGeometry(Math.floor(rand() * 99), len, r), m.rust);
+      place(mesh, p, r * 0.5, 0.15);
+      const a = mesh.rotation.y;
+      for (let t = -len / 2; t <= len / 2; t += r * 2) colliders.push({ ...along(p, a, t), side, r: r + 0.1 });
     }
   }
   return { group, colliders };

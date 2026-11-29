@@ -734,3 +734,17 @@ export function buildBridge(b) {
 }
 
 export const BRIDGE_NAMES = Object.keys(CONFIGS);
+
+/** The navigable spans of a bridge as { d, half } (centre across the river and half-width), for boats. */
+export function spansOf(b) {
+  const c = { ...(CONFIGS[b.name] || CONFIGS['London Bridge']) };
+  const xS = -bankAt(b.s, -1), xN = bankAt(b.s, 1);
+  const piers = piersFor_(b, c, xS, xN).sort((p, q) => p.x - q.x);
+  const out = [];
+  for (let i = 0; i <= piers.length; i++) {
+    const a = i ? piers[i - 1].x + piers[i - 1].tx / 2 : xS;
+    const z = i < piers.length ? piers[i].x - piers[i].tx / 2 : xN;
+    out.push({ d: (a + z) / 2, half: (z - a) / 2 });
+  }
+  return out;
+}

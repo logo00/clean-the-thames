@@ -19,8 +19,11 @@ import { createBoats } from './boats.js';
 import { createWildlife } from './wildlife.js';
 import { createMudlarks } from './npcs.js';
 import { createMoorings } from './moorings.js';
+import { createTraffic } from './traffic.js';
+import { createSunbathers } from './sunbathers.js';
 import { blankStats, placeName, ACHIEVEMENTS, today, makeDaily, dailyEvent } from './goals.js';
 import { createAudio } from './audio.js';
+import { createFx, createFpsMeter } from './fx.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
 import {
@@ -85,6 +88,8 @@ const boats = createBoats(scene, {
 });
 const wildlife = createWildlife(scene, { level: () => tide.level });
 const moorings = createMoorings(scene, { level: () => tide.level });
+const traffic = createTraffic(scene);
+const sunbathers = createSunbathers(scene, { level: () => tide.level, sunny: () => weather.label === 'sunny' });
 const mudlarks = createMudlarks(scene, { level: () => tide.level, onGreet: (msg) => ui.toast(msg) });
 function wakeLevel(time) {
   let extra = 0;
@@ -126,6 +131,8 @@ const LANDMARKS = {
 };
 
 const ui = createUI();
+const fx = createFx();
+const fpsMeter = createFpsMeter(renderer);
 const map = createMap({ onTravel: travelTo });
 // title screen / how to play: shown on every visit, reopened from settings
 const titleEl = document.getElementById('title');
@@ -264,7 +271,7 @@ function footing(x, z) {
   const side = r.d >= 0 ? 1 : -1;
   const w = bankAt(r.s, side) - Math.abs(r.d);
   if (w < 0.6) return null;
-  if (world.isBlocked(r.s, w, side, 0.25) || moorings.blocks(r.s, w, side, 0.2)) return null;
+  if (world.isBlocked(r.s, w, side, 0.25) || moorings.blocks(r.s, w, side, 0.2) || sunbathers.blocks(r.s, w, side, 0.2)) return null;
   const h = groundHeight(r.s, w, side);
   return { s: r.s, w, side, h, deep: h < tide.level - MAX_WADE };
 }
@@ -404,7 +411,7 @@ function collect(item) {
         saveProgress(progress);
       },
     });
-    audio.find(f.tier);
+    audio.find(f.tier, fx.celebrate(f));
   }
   saveProgress(progress);
   refreshStats();
@@ -607,6 +614,7 @@ function tick() {
   const dt = Math.min(rawDt, 0.05);
   const time = clock.elapsedTime;
   watchPerformance(rawDt);
+  fpsMeter.tick(rawDt);
   tide.update(dt);
   water.setLevel(tide.level + wakeLevel(time));
 
@@ -711,6 +719,8 @@ function tick() {
     boats.update(dt, time, { s: rpNow.s, d: rpNow.d });
     wildlife.update(dt, time, { s: state.s, side: state.side, x: state.x, z: state.z });
     moorings.update(state.s, time);
+    traffic.update(time, state.s);
+    sunbathers.update(state.s);
     mudlarks.update(dt, { s: state.s, side: state.side, x: state.x, z: state.z }, 1 - tide.fraction);
   }
   city.update(state.s);
@@ -838,4 +848,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks, moorings };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks, moorings, traffic, sunbathers, fx };

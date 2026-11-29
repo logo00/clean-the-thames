@@ -10,7 +10,7 @@ const PER_METRE = 0.95; // trash pieces per metre of bank
 // Small things (light litter, plastic bits, cans) only show up once you're close to them.
 export const SMALL_SEEN_AT = 5;
 const SMALL = new Set(['tiny', 'paper', 'bit', 'can', 'object']);
-const CURIOS_PER_METRE = 0.09; // curiosities: looked at, never collected
+const CURIOS_PER_METRE = 0.14; // curiosities: looked at, never collected
 
 export function createTrashField(scene, { isBlocked = () => false, level = () => 0 } = {}) {
   const group = new THREE.Group();
@@ -97,9 +97,9 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
       // shells and weed sit lower down the beach; feathers anywhere
       const w = 2 + Math.pow(rand(), 1 - def.low * 0.7) * 50;
       if (isBlocked(s, w, c.side, 0.4)) continue;
-      const mesh = findMesh(def);
+      const mesh = findMesh(def, def.scale ?? undefined);
       mesh.rotation.y = rand() * Math.PI * 2;
-      const item = addItem({ kind: 'curio', curio: def, mesh, small: true }, s, w, c.side, key);
+      const item = addItem({ kind: 'curio', curio: def, mesh, small: !def.big }, s, w, c.side, key);
       mesh.visible = false;
       group.add(mesh);
       return item;

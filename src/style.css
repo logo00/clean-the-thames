@@ -391,3 +391,19 @@ body.permit-2 .permit2-hint { display: inline; }
 .stat-v { font-variant-numeric: tabular-nums; text-align: right; }
 .stat-h { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 4px; }
 @media (max-width: 520px) { .goal-row { grid-template-columns: 1fr 70px 46px; font-size: 13px; } }
+
+/* ---------- Find celebrations and frame-rate meter ---------- */
+#fx-layer { position: fixed; inset: 0; pointer-events: none; z-index: 11; overflow: hidden; }
+.fx-glow, .fx-pulse { position: absolute; inset: 0; opacity: 0; }
+
+.fx-spark { position: absolute; width: 9px; height: 9px; border-radius: 50%; box-shadow: 0 0 10px 2px rgba(255, 240, 180, 0.8); }
+#find-card.glow-2 { box-shadow: 0 0 24px 4px var(--glow); }
+#find-card.glow-3 { animation: card-glow 1.4s ease-in-out infinite; }
+#find-card.glow-4 { animation: card-glow 0.7s ease-in-out infinite; }
+@keyframes card-glow { 0%, 100% { box-shadow: 0 0 18px 2px var(--glow); } 50% { box-shadow: 0 0 46px 12px var(--glow); } }
+#fps {
+  position: fixed; top: max(12px, env(safe-area-inset-top)); left: 50%; transform: translateX(-50%);
+  padding: 3px 8px; border-radius: 6px; background: rgba(10, 20, 30, 0.55); color: #cfe; font: 11px/1.3 ui-monospace, monospace;
+  z-index: 6; cursor: pointer; user-select: none;
+}
+#fps.good { color: #9fe39a; } #fps.ok { color: #f0d070; } #fps.bad { color: #ff8a7a; }

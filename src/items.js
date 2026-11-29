@@ -341,6 +341,315 @@ const TRASH_DEFS = [
       part(new THREE.BoxGeometry(0.34, 0.04, 0.34), '#1f1f1f', '#3a3a3a'),
     ])),
   },
+  // ---- takeaway and household litter
+  {
+    id: 'takeaway', name: 'Takeaway food container', cls: 'large', weight: 1.6, mat: 'plastic',
+    variants: [['#141414', '#2a2a2a'], ['#b8b4a8', '#e8e4d8']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.18, 0.04, 0.13), a, b),
+      part(new THREE.BoxGeometry(0.185, 0.012, 0.135).rotateZ(0.5).translate(-0.02, 0.05, 0), '#c9d2d6', '#eef4f6'), // lid flipped open
+    ]), 0.006, s),
+  },
+  {
+    id: 'cutlery', name: 'Plastic fork', cls: 'bit', weight: 1.5, mat: 'plastic',
+    variants: [['#d8d8d4', '#ffffff'], ['#141414', '#2a2a2a']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.11, 0.004, 0.012).translate(-0.03, 0, 0), a, b),
+      part(new THREE.BoxGeometry(0.03, 0.004, 0.022).translate(0.035, 0, 0), a, b),
+      ...[-0.008, -0.003, 0.003, 0.008].map((z) => part(new THREE.BoxGeometry(0.03, 0.004, 0.003).translate(0.064, 0, z), a, b)),
+    ]),
+  },
+  {
+    id: 'carrierbag', name: 'Plastic carrier bag', cls: 'paper', weight: 2, mat: 'plastic',
+    variants: [['#c9c6bd', '#f2f0ea'], ['#c8601a', '#f0904a'], ['#2a5a9a', '#5a8ad0']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.28, 0.01, 0.24, 4, 1, 4), a, b),
+      part(new THREE.TorusGeometry(0.035, 0.006, 3, 8, Math.PI).rotateX(-Math.PI / 2).translate(0.15, 0.005, 0.05), a, b),
+      part(new THREE.TorusGeometry(0.035, 0.006, 3, 8, Math.PI).rotateX(-Math.PI / 2).translate(0.15, 0.005, -0.05), a, b),
+    ]), 0.03, s),
+  },
+  {
+    id: 'binliner', name: 'Bin liner', cls: 'paper', weight: 1.2, mat: 'glossy',
+    variants: [['#0c0c0c', '#262626'], ['#1a2a1a', '#2f4a2f']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.4, 0.015, 0.3, 5, 1, 4), a, b), 0.04, s),
+  },
+  {
+    id: 'beerbottle', name: 'Glass beer bottle', cls: 'bottle', weight: 1.5, mat: 'glass',
+    variants: [['#3a1e0a', '#6a3a14'], ['#1e4a24', '#3f7a3c'], ['#9aa89a', '#d8e4d8']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.031, 0.031, 0.14, 8), a, b),
+      part(new THREE.CylinderGeometry(0.013, 0.031, 0.04, 8).translate(0, 0.09, 0), a, b),
+      part(new THREE.CylinderGeometry(0.013, 0.013, 0.06, 8).translate(0, 0.14, 0), a, b),
+    ])),
+  },
+  {
+    id: 'winebottle', name: 'Wine bottle', cls: 'bottle', weight: 0.8, mat: 'glass',
+    variants: [['#10260f', '#24481f'], ['#3a3a12', '#5a5a20']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.038, 0.038, 0.2, 9), a, b),
+      part(new THREE.CylinderGeometry(0.014, 0.038, 0.05, 9).translate(0, 0.125, 0), a, b),
+      part(new THREE.CylinderGeometry(0.014, 0.014, 0.08, 8).translate(0, 0.19, 0), a, b),
+    ])),
+  },
+  {
+    id: 'condom', name: 'Used condom', cls: 'tiny', weight: 0.7, mat: 'glossy',
+    variants: [['#c9bfa0', '#e8e0c8']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.TorusGeometry(0.014, 0.003, 3, 10).rotateX(Math.PI / 2), a, b),
+      part(new THREE.BoxGeometry(0.06, 0.003, 0.02).translate(0.035, 0, 0), a, b),
+    ]), 0.002, s),
+  },
+  {
+    id: 'condomwrapper', name: 'Condom wrapper', cls: 'tiny', weight: 0.8, mat: 'metal',
+    variants: [['#8a1c3a', '#d84a6a'], ['#1f3f8f', '#4f7fd0'], ['#8c8f93', '#e2e5e8']],
+    build: ([a, b], s) => jitter(part(new THREE.BoxGeometry(0.05, 0.003, 0.05, 2, 1, 2), a, b), 0.003, s),
+  },
+  {
+    id: 'blister', name: 'Blister pack', cls: 'paper', weight: 1, mat: 'metal',
+    variants: [['#9a9ea2', '#e2e5e8']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.09, 0.003, 0.05), a, b),
+      ...[0, 1, 2, 3, 4].flatMap((i) => [-0.012, 0.012].map((z) => part(new THREE.CylinderGeometry(0.006, 0.006, 0.006, 6).translate(-0.032 + i * 0.016, 0.004, z), '#c9d2d6', '#f2f6f8'))),
+    ]),
+  },
+  {
+    id: 'syringe', name: 'Syringe', cls: 'object', weight: 0.35, mat: 'plastic',
+    note: 'sharps: lifted with care in your gloves and taken to the bin, never left for someone else to tread on',
+    variants: [['#c9d2d6', '#f2f6f8']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.007, 0.007, 0.07, 6), a, b),
+      part(new THREE.CylinderGeometry(0.003, 0.003, 0.03, 4).translate(0, -0.05, 0), '#7a7a7a', '#cfcfcf'),
+      part(new THREE.BoxGeometry(0.022, 0.004, 0.004).translate(0, -0.035, 0), a, b),
+      part(new THREE.CylinderGeometry(0.0007, 0.0007, 0.025, 3).translate(0, 0.048, 0), '#8a8d90', '#e0e0e0'),
+    ])),
+  },
+  {
+    id: 'balloon', name: 'Deflated balloon', cls: 'paper', weight: 1, mat: 'glossy',
+    note: 'what goes up comes down, very often in the river',
+    variants: [['#8a1414', '#d82a2a'], ['#1f3f8f', '#3f6fd0'], ['#8c8f93', '#e8eaec'], ['#b8901a', '#f2c840']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.IcosahedronGeometry(0.04, 1).scale(1.4, 0.2, 1), a, b),
+      part(new THREE.BoxGeometry(0.25, 0.002, 0.004).translate(0.15, 0, 0.01).rotateY(0.3), '#d8d8d4', '#ffffff'),
+    ]), 0.006, s),
+  },
+  {
+    id: 'sock', name: 'Sock', cls: 'paper', weight: 1, mat: 'cloth',
+    variants: [['#141414', '#2a2a2a'], ['#8a8a86', '#c9c9c4'], ['#3a4a7a', '#5a6aa0']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.16, 0.018, 0.06), a, b),
+      part(new THREE.BoxGeometry(0.07, 0.018, 0.06).translate(0.1, 0, 0.03).rotateY(0.9), a, b),
+    ]), 0.006, s),
+  },
+  {
+    id: 'tshirt', name: 'Sodden T-shirt', cls: 'large', weight: 0.6, mat: 'cloth',
+    variants: [['#1f1f1f', '#3a3a3a'], ['#8a1c1c', '#c83a3a'], ['#b8b4a8', '#e8e4d8'], ['#1f4a6a', '#3a7aa0']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.4, 0.02, 0.3, 4, 1, 3), a, b),
+      part(new THREE.BoxGeometry(0.14, 0.02, 0.12).translate(0.12, 0, 0.2).rotateY(-0.2), a, b),
+      part(new THREE.BoxGeometry(0.14, 0.02, 0.12).translate(0.12, 0, -0.2).rotateY(0.2), a, b),
+    ]), 0.03, s),
+  },
+  {
+    id: 'jeans', name: 'Pair of jeans', cls: 'large', weight: 0.3, mat: 'cloth',
+    variants: [['#1f2f4a', '#3a5a8a'], ['#141414', '#2a2a2a']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.2, 0.025, 0.3), a, b),
+      part(new THREE.BoxGeometry(0.5, 0.025, 0.13).translate(0.33, 0, 0.08), a, b),
+      part(new THREE.BoxGeometry(0.5, 0.025, 0.13).translate(0.3, 0, -0.08).rotateY(0.15), a, b),
+    ]), 0.025, s),
+  },
+  {
+    id: 'dogbag', name: 'Dog waste bag', cls: 'object', weight: 1, mat: 'glossy',
+    note: 'carefully filled, carefully knotted, then thrown in the river',
+    variants: [['#141414', '#2a2a2a'], ['#1f5a2a', '#3a8a4a']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.IcosahedronGeometry(0.04, 0).scale(1.2, 0.8, 1), a, b),
+      part(new THREE.ConeGeometry(0.015, 0.04, 5).rotateZ(-Math.PI / 2).translate(0.065, 0, 0), a, b),
+    ]), 0.006, s),
+  },
+  {
+    id: 'hubcap', name: 'Hubcap', cls: 'large', weight: 0.35, mat: 'metal',
+    variants: [['#7a7d80', '#d8dadc']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.CylinderGeometry(0.19, 0.19, 0.02, 14), a, b),
+      part(new THREE.CylinderGeometry(0.05, 0.07, 0.03, 10).translate(0, 0.02, 0), a, b),
+      ...[0, 1, 2, 3, 4].map((i) => part(new THREE.BoxGeometry(0.12, 0.012, 0.025).translate(0.1, 0.014, 0).rotateY((i / 5) * Math.PI * 2), '#4a4d50', '#8a8d90')),
+    ]), 0.006, s),
+  },
+  // ---- fishing and marine
+  {
+    id: 'fishingline', name: 'Tangled fishing line', cls: 'bit', weight: 1, mat: 'plastic',
+    note: 'birds get their legs caught in this, so it’s good to have it out',
+    variants: [['#7fa9a0', '#c9e8e0'], ['#c9c9c4', '#f2f2ee']],
+    build: ([a, b]) => part(new THREE.TorusKnotGeometry(0.04, 0.0015, 48, 3, 3, 5).scale(1, 0.3, 1), a, b),
+  },
+  {
+    id: 'float', name: 'Fishing float', cls: 'object', weight: 0.7, mat: 'glossy',
+    variants: [['#c8201e', '#f04a3a'], ['#d89a1a', '#f8c83a']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.ConeGeometry(0.012, 0.04, 7).translate(0, 0.02, 0), a, b),
+      part(new THREE.ConeGeometry(0.012, 0.05, 7).rotateX(Math.PI).translate(0, -0.025, 0), '#d8d8d4', '#ffffff'),
+      part(new THREE.CylinderGeometry(0.0015, 0.0015, 0.03, 3).translate(0, 0.055, 0), a, b),
+    ])),
+  },
+  {
+    id: 'rope', name: 'Synthetic rope', cls: 'object', weight: 1, mat: 'plastic',
+    variants: [['#1f3f8f', '#3f6fd0'], ['#c8601a', '#f0904a'], ['#c8b81a', '#f0e04a']],
+    build: ([a, b], s) => {
+      const pts = [];
+      const r = mulberry32(s * 7 + 3);
+      for (let i = 0; i < 7; i++) pts.push(new THREE.Vector3(i * 0.06, 0, (r() - 0.5) * 0.08));
+      return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 18, 0.009, 4), a, b);
+    },
+  },
+  {
+    id: 'cabletie', name: 'Cable tie', cls: 'bit', weight: 1.4, mat: 'plastic',
+    variants: [['#141414', '#2a2a2a'], ['#d8d8d4', '#ffffff']],
+    build: ([a, b]) => merge([
+      part(new THREE.TorusGeometry(0.025, 0.0025, 3, 12).rotateX(Math.PI / 2), a, b),
+      part(new THREE.BoxGeometry(0.06, 0.003, 0.005).translate(0.055, 0, 0.02), a, b),
+    ]),
+  },
+  {
+    id: 'strapping', name: 'Packaging strapping band', cls: 'bit', weight: 0.9, mat: 'plastic',
+    variants: [['#1f5a2a', '#3a8a4a'], ['#141414', '#2a2a2a'], ['#c8601a', '#f0904a']],
+    build: ([a, b]) => part(new THREE.TorusGeometry(0.08, 0.006, 2, 18, Math.PI * 1.6).scale(1.4, 1, 1).rotateX(Math.PI / 2).scale(1, 0.15, 1), a, b),
+  },
+  // ---- building site leftovers
+  {
+    id: 'pipelag', name: 'Foam pipe insulation', cls: 'large', weight: 0.5, mat: 'soft',
+    variants: [['#5a5e60', '#8a8e90']],
+    build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.03, 0.03, 0.45, 8, 2, true, 0.3, Math.PI * 1.85), a, b), 0.006, s)),
+  },
+  {
+    id: 'bubblewrap', name: 'Bubble wrap', cls: 'paper', weight: 0.8, mat: 'glass',
+    variants: [['#c9d8dc', '#f2fafc']],
+    build: ([a, b], s) => {
+      const parts = [part(new THREE.BoxGeometry(0.18, 0.003, 0.13, 3, 1, 2), a, b)];
+      for (let x = -0.075; x < 0.08; x += 0.025) for (let z = -0.05; z < 0.055; z += 0.025) parts.push(part(new THREE.IcosahedronGeometry(0.007, 0).scale(1, 0.6, 1).translate(x, 0.003, z), a, b));
+      return jitter(merge(parts), 0.006, s);
+    },
+  },
+  {
+    id: 'sealant', name: 'Silicone sealant tube', cls: 'object', weight: 0.6, mat: 'plastic',
+    variants: [['#d8d8d4', '#ffffff']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.024, 0.024, 0.2, 8), a, b),
+      part(new THREE.CylinderGeometry(0.0245, 0.0245, 0.08, 8).translate(0, -0.02, 0), '#1f3f8f', '#3a6ac0'),
+      part(new THREE.ConeGeometry(0.008, 0.07, 6).translate(0, 0.135, 0), a, b),
+    ])),
+  },
+  {
+    id: 'paintcan', name: 'Paint tin', cls: 'large', weight: 0.5, mat: 'metal',
+    variants: [['#4a2e1a', '#9a7a5a'], ['#6a6e70', '#c9cdd0']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.CylinderGeometry(0.075, 0.075, 0.11, 10).translate(0, 0.055, 0), a, b),
+      part(new THREE.CylinderGeometry(0.076, 0.076, 0.004, 10).translate(0, 0.11, 0), '#d8d8d4', '#e8e4d8'),
+      part(new THREE.TorusGeometry(0.075, 0.003, 3, 10, Math.PI).translate(0, 0.11, 0), '#5a5e60', '#8a8e90'),
+    ]), 0.006, s),
+  },
+  {
+    id: 'scaffclip', name: 'Scaffolding clip', cls: 'object', weight: 0.5, mat: 'metal',
+    variants: [['#3a2416', '#7a5a3a'], ['#6a6e70', '#a9adb0']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.TorusGeometry(0.03, 0.008, 4, 8, Math.PI * 1.4), a, b),
+      part(new THREE.TorusGeometry(0.03, 0.008, 4, 8, Math.PI * 1.4).rotateY(Math.PI / 2).translate(0, -0.035, 0), a, b),
+      part(new THREE.CylinderGeometry(0.006, 0.006, 0.05, 6).rotateZ(Math.PI / 2).translate(0.03, 0.01, 0), a, b),
+    ]), 0.003, s),
+  },
+  {
+    id: 'copperwire', name: 'Copper wire', cls: 'bit', weight: 0.6, mat: 'metal',
+    variants: [['#7a3a1a', '#d8804a'], ['#2a6a5a', '#5aa08a']],
+    build: ([a, b], s) => {
+      const pts = [];
+      const r = mulberry32(s * 13 + 1);
+      for (let i = 0; i < 8; i++) pts.push(new THREE.Vector3(i * 0.025, (r() - 0.5) * 0.01, (r() - 0.5) * 0.05));
+      return part(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 16, 0.0025, 3), a, b);
+    },
+  },
+  {
+    id: 'copperpipe', name: 'Copper pipe offcut', cls: 'object', weight: 0.5, mat: 'metal',
+    variants: [['#7a3a1a', '#d8804a'], ['#2a6a5a', '#5aa08a']],
+    build: ([a, b]) => lay(part(new THREE.CylinderGeometry(0.008, 0.008, 0.15, 8, 1, true), a, b)),
+  },
+  // ---- odds and ends
+  {
+    id: 'umbrella', name: 'Broken umbrella', cls: 'large', weight: 0.4, mat: 'cloth',
+    variants: [['#0c0c0c', '#262626'], ['#1f3f8f', '#3f6fd0'], ['#8a1c3a', '#c83a6a']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.ConeGeometry(0.4, 0.15, 8, 1, true).rotateZ(1.3).translate(0.05, 0.12, 0), a, b),
+      part(new THREE.CylinderGeometry(0.006, 0.006, 0.75, 4).rotateZ(Math.PI / 2).translate(-0.25, 0.02, 0), '#3a3a3a', '#6a6a6a'),
+      part(new THREE.TorusGeometry(0.04, 0.007, 3, 8, Math.PI).translate(-0.62, 0.02, 0.04).rotateX(Math.PI / 2), '#1f1f1f', '#3a3a3a'),
+    ]), 0.03, s),
+  },
+  {
+    id: 'plantpot', name: 'Plastic plant pot', cls: 'object', weight: 0.8, mat: 'plastic',
+    variants: [['#141414', '#2a2a2a'], ['#8a3a1a', '#c86a3a']],
+    build: ([a, b], s) => lay(jitter(part(new THREE.CylinderGeometry(0.05, 0.036, 0.08, 9, 1, true), a, b), 0.004, s)),
+  },
+  {
+    id: 'pen', name: 'Ballpoint pen', cls: 'bit', weight: 1.2, mat: 'plastic',
+    variants: [['#1f3f8f', '#3f6fd0'], ['#141414', '#3a3a3a'], ['#8a1414', '#d82a2a']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.004, 0.004, 0.13, 6), '#c9d2d6', '#f2f6f8'),
+      part(new THREE.CylinderGeometry(0.0045, 0.0045, 0.03, 6).translate(0, 0.07, 0), a, b),
+    ])),
+  },
+  {
+    id: 'markercap', name: 'Marker pen cap', cls: 'bit', weight: 0.9, mat: 'plastic',
+    variants: [['#141414', '#3a3a3a'], ['#1f6a3a', '#3fa05a'], ['#c8b81a', '#f0e04a']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.CylinderGeometry(0.009, 0.009, 0.045, 7), a, b),
+      part(new THREE.BoxGeometry(0.003, 0.03, 0.006).translate(0.01, 0.005, 0), a, b),
+    ])),
+  },
+  {
+    id: 'comb', name: 'Plastic comb', cls: 'bit', weight: 0.7, mat: 'plastic',
+    variants: [['#141414', '#2a2a2a'], ['#8a6a3a', '#c89a5a']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.13, 0.004, 0.012), a, b),
+      ...Array.from({ length: 13 }, (_, i) => part(new THREE.BoxGeometry(0.003, 0.003, 0.02).translate(-0.06 + i * 0.01, 0, 0.016), a, b)),
+    ]),
+  },
+  {
+    id: 'toothbrush', name: 'Toothbrush', cls: 'bit', weight: 0.9, mat: 'plastic',
+    variants: [['#1f6aa0', '#5aa8d8'], ['#c83a6a', '#f08aa8'], ['#3a8a4a', '#6aba7a']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.17, 0.008, 0.012), a, b),
+      part(new THREE.BoxGeometry(0.025, 0.012, 0.011).translate(0.07, 0.009, 0), '#d8d8d4', '#ffffff'),
+    ]),
+  },
+  {
+    id: 'dummy', name: 'Dummy', cls: 'bit', weight: 0.5, mat: 'plastic',
+    note: 'some very small person, somewhere, is very upset about this',
+    variants: [['#5aa8d8', '#a8d8f0'], ['#f08aa8', '#f8c8d8']],
+    build: ([a, b]) => merge([
+      part(new THREE.CylinderGeometry(0.022, 0.022, 0.004, 10).rotateX(Math.PI / 2), a, b),
+      part(new THREE.CapsuleGeometry(0.007, 0.014, 2, 6).rotateX(Math.PI / 2).translate(0, 0, 0.014), '#d8b46a', '#f0d8a0'),
+      part(new THREE.TorusGeometry(0.012, 0.003, 3, 8).translate(0, 0, -0.01), a, b),
+    ]),
+  },
+  {
+    id: 'toysoldier', name: 'Toy soldier', cls: 'bit', weight: 0.4, mat: 'plastic',
+    variants: [['#3a5a2a', '#5a8a3a'], ['#8a6a3a', '#b89a5a']],
+    build: ([a, b]) => lay(merge([
+      part(new THREE.BoxGeometry(0.014, 0.025, 0.009).translate(0, 0.012, 0), a, b),
+      part(new THREE.BoxGeometry(0.016, 0.022, 0.01).translate(0, 0.036, 0), a, b),
+      part(new THREE.SphereGeometry(0.0065, 6, 4).translate(0, 0.053, 0), a, b),
+      part(new THREE.BoxGeometry(0.003, 0.035, 0.003).translate(0.012, 0.04, 0), a, b), // rifle
+      part(new THREE.BoxGeometry(0.03, 0.003, 0.02), a, b), // base
+    ])),
+  },
+  {
+    id: 'toy', name: 'Small plastic toy', cls: 'object', weight: 0.6, mat: 'plastic',
+    variants: [['#3a8a3a', '#7ac05a'], ['#c8601a', '#f0a04a'], ['#6a3a9a', '#a07ad0']],
+    build: ([a, b]) => merge([
+      part(new THREE.BoxGeometry(0.05, 0.022, 0.02).translate(0, 0.02, 0), a, b),            // a little dinosaur
+      part(new THREE.BoxGeometry(0.025, 0.02, 0.016).translate(0.034, 0.038, 0), a, b),
+      part(new THREE.ConeGeometry(0.008, 0.04, 4).rotateZ(Math.PI / 2 + 0.3).translate(-0.04, 0.025, 0), a, b),
+      ...[[-0.015, -0.007], [-0.015, 0.007], [0.015, -0.007], [0.015, 0.007]].map(([x, z]) => part(new THREE.BoxGeometry(0.008, 0.012, 0.007).translate(x, 0.005, z), a, b)),
+    ]),
+  },
 ];
 export const TRASH_TYPES = TRASH_DEFS.map((t) => ({ ...t, volume: TRASH_CLASSES[t.cls].volume, classLabel: TRASH_CLASSES[t.cls].label }));
 
@@ -701,6 +1010,71 @@ export const CURIOS = [
       part(new THREE.CylinderGeometry(0.0015, 0.002, 0.2, 4).rotateZ(Math.PI / 2).translate(0, 0.003, 0), '#d8d2c2', '#efe9da'),
       part(new THREE.BoxGeometry(0.16, 0.002, 0.03).translate(0.015, 0.003, 0.012), '#e8e6e0', '#ffffff'),
       part(new THREE.BoxGeometry(0.14, 0.002, 0.012).translate(0.02, 0.003, -0.008), '#e8e6e0', '#ffffff'),
+    ]) },
+  // ---- the built river: rubble, ironwork and odds and ends (big ones are shown nearer life size)
+  { id: 'brick', name: 'Half a brick', weight: 3, low: 0.3, mat: 'grain', scale: 1.4, big: true, built: true,
+    why: 'Leave it: the foreshore is made of this stuff, and it helps hold the beach together.',
+    text: 'London was built of brick, and when it was knocked down a lot of it ended up in the river. Look for a maker’s name stamped in the hollow (the “frog”); yellow London stocks were made from Thames-side clay mixed with ash and rubbish.',
+    build: () => jitter(merge([part(new THREE.BoxGeometry(0.11, 0.065, 0.1), '#8a3a24', '#b85a3a', 0.08)]), 0.006, 71) },
+  { id: 'rooftile', name: 'Piece of roof tile', weight: 2, low: 0.4, mat: 'pottery', scale: 1.6, big: true, built: true,
+    why: 'Leave it: it’s rubble, not treasure, though some are very old.',
+    text: 'A curved fragment of red clay roof tile. Peg tiles like this, hung on wooden pegs through two holes, roofed London for centuries after brick and tile were required in rebuilding after the Great Fire of 1666.',
+    build: () => jitter(part(new THREE.CylinderGeometry(0.1, 0.1, 0.12, 6, 1, true, 0, 1.2).rotateZ(Math.PI / 2).scale(1, 0.5, 1), '#8a3a24', '#c86a40', 0.08), 0.004, 73) },
+  { id: 'slate', name: 'Piece of slate', weight: 1.5, low: 0.4, mat: 'grain', scale: 1.6, big: true, built: true,
+    why: 'Leave it: just rubble from an old roof.',
+    text: 'Welsh slate came to London by sea and canal in huge quantities in the 1800s, roofing the terraces of the Victorian city. It splits into thin, flat sheets.',
+    build: () => jitter(part(new THREE.BoxGeometry(0.14, 0.006, 0.09, 2, 1, 2), '#2a2e34', '#4a525a', 0.08), 0.004, 79) },
+  { id: 'concrete', name: 'Lump of concrete', weight: 2, low: 0.3, mat: 'grain', scale: 1.4, big: true, built: true,
+    why: 'Leave it: too heavy for the bag, and it does no harm.',
+    text: 'Concrete and mortar lumps from building works, demolition and repairs to the river walls. Some still have pebbles and the shapes of the bricks they once held.',
+    build: () => jitter(part(new THREE.IcosahedronGeometry(0.08, 0).scale(1.3, 0.7, 1), '#8a8a84', '#c0beb6', 0.08), 0.014, 83) },
+  { id: 'rebar', name: 'Rusted rebar', weight: 1, low: 0.4, mat: 'metal', scale: 1.4, big: true, built: true,
+    why: 'Leave it: it’s heavy, sharp and usually stuck fast in the mud.',
+    text: 'Steel reinforcing bar from broken-up concrete, rusting away to a flaky orange. Rust is iron slowly turning back into the ore it was smelted from.',
+    build: () => jitter(part(new THREE.CylinderGeometry(0.008, 0.008, 0.5, 5, 6).rotateZ(Math.PI / 2 - 0.25).translate(0, 0.05, 0), '#3a1e10', '#8a4a24', 0.06), 0.01, 89) },
+  { id: 'nails', name: 'Iron nails and bolts', weight: 2, low: 0.6, mat: 'metal', built: true,
+    why: 'Leave it: the foreshore is scattered with ironwork, and most of it is nothing special.',
+    text: 'Hand-forged nails have square shanks and hammered heads; machine-made wire nails, round and uniform, took over from the late 1800s. Bolts and screws come from barges, jetties and the warehouses that lined the river.',
+    build: () => merge([
+      part(new THREE.BoxGeometry(0.004, 0.06, 0.004).rotateZ(1.4).translate(0, 0.003, 0), '#3a1e10', '#7a4424', 0.03),
+      part(new THREE.BoxGeometry(0.012, 0.003, 0.012).translate(0.03, 0.005, 0), '#3a1e10', '#7a4424', 0.03),
+      part(new THREE.CylinderGeometry(0.004, 0.004, 0.05, 6).rotateZ(Math.PI / 2).rotateY(0.8).translate(0.005, 0.004, 0.02), '#2e1a10', '#6a3a1e', 0.03),
+      part(new THREE.CylinderGeometry(0.009, 0.009, 0.006, 6).translate(0.02, 0.005, 0.036), '#2e1a10', '#6a3a1e', 0.03),
+    ]) },
+  { id: 'driftwood', name: 'Driftwood', weight: 2, low: 0.2, mat: 'grain', scale: 1.4, big: true,
+    why: 'Leave it: it’s biodegradable, and creatures shelter under it.',
+    text: 'Wood washed smooth and grey by the river. Some comes down from upstream, some is the remains of old barges and jetties; the tide carries it up and down the river twice a day until it settles on the foreshore.',
+    build: () => jitter(part(new THREE.CylinderGeometry(0.02, 0.028, 0.4, 6).rotateZ(Math.PI / 2 + 0.05).translate(0, 0.02, 0), '#7a7268', '#b8b0a2', 0.06), 0.008, 97) },
+  { id: 'coal', name: 'Coal and clinker', weight: 2, low: 0.5, mat: 'grain', built: true,
+    why: 'Leave it: there’s far too much of it, and it’s harmless now.',
+    text: 'Coal fell from the colliers and barges that brought it to London’s gasworks and power stations. Clinker, the glassy, bubbly lumps, is what was left in the furnaces once it had burned.',
+    build: () => merge([
+      part(new THREE.IcosahedronGeometry(0.015, 0).translate(0, 0.008, 0), '#0c0c0e', '#2a2a30', 0.03),
+      part(new THREE.IcosahedronGeometry(0.012, 0).scale(1.2, 0.8, 1).translate(0.028, 0.006, 0.01), '#3a3430', '#6a5e54', 0.03),
+      part(new THREE.IcosahedronGeometry(0.009, 0).translate(-0.02, 0.005, 0.015), '#0c0c0e', '#2a2a30', 0.03),
+    ]) },
+  { id: 'bone', name: 'Animal bone', weight: 2, low: 0.5, mat: 'soft', built: true,
+    why: 'Leave it, and if one ever looks human, tell the police: the river does give those up sometimes.',
+    text: 'Most bones on the foreshore are butchers’ and kitchen waste: sheep, cattle and pig bones, often with saw or knife marks, thrown in the river for centuries. They’re stained brown by the mud.',
+    build: () => merge([
+      part(new THREE.CylinderGeometry(0.006, 0.006, 0.07, 6).rotateZ(Math.PI / 2).translate(0, 0.008, 0), '#8a6a3a', '#c8a878', 0.03),
+      part(new THREE.IcosahedronGeometry(0.011, 0).scale(1, 0.8, 1.2).translate(0.04, 0.008, 0), '#8a6a3a', '#c8a878', 0.03),
+      part(new THREE.IcosahedronGeometry(0.01, 0).scale(1, 0.8, 1.2).translate(-0.04, 0.008, 0), '#8a6a3a', '#c8a878', 0.03),
+    ]) },
+  { id: 'key', name: 'Rusted key', weight: 0.8, low: 0.5, mat: 'metal', built: true,
+    why: 'Leave it: whatever it once opened is long gone.',
+    text: 'An iron key, rusted thick. Keys are among the commonest metal things on the foreshore: dropped from boats and bridges, or thrown away to make a point.',
+    build: () => merge([
+      part(new THREE.TorusGeometry(0.01, 0.003, 4, 8).rotateX(Math.PI / 2).translate(-0.025, 0.003, 0), '#3a1e10', '#7a4424', 0.03),
+      part(new THREE.BoxGeometry(0.04, 0.004, 0.004).translate(0.005, 0.003, 0), '#3a1e10', '#7a4424', 0.03),
+      part(new THREE.BoxGeometry(0.008, 0.004, 0.012).translate(0.02, 0.003, 0.006), '#3a1e10', '#7a4424', 0.03),
+    ]) },
+  { id: 'padlock', name: 'Old padlock', weight: 0.8, low: 0.4, mat: 'metal', built: true,
+    why: 'Leave it: it was thrown in on purpose.',
+    text: 'Couples fasten “love locks” to bridge railings and throw the key, or sometimes the whole lock, into the river. Older padlocks come from warehouses, gates and boats.',
+    build: () => merge([
+      part(new THREE.BoxGeometry(0.035, 0.012, 0.03).translate(0, 0.006, 0), '#3a1e10', '#8a5a2a', 0.03),
+      part(new THREE.TorusGeometry(0.011, 0.003, 4, 8, Math.PI).rotateX(-Math.PI / 2).translate(0, 0.008, 0.015), '#4a2a14', '#8a5a2a', 0.03),
     ]) },
 ];
 export const CURIO_BY_ID = Object.fromEntries(CURIOS.map((c) => [c.id, c]));

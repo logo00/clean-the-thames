@@ -165,9 +165,31 @@ export function createAudio() {
       if (kind === 'can' || kind === 'glass') tone({ freq: kind === 'can' ? 1900 : 2600, dur: 0.25, type: 'triangle', gain: 0.06 });
     },
     glint() { tone({ freq: 1320, dur: 0.4, type: 'sine', gain: 0.07 }); tone({ freq: 1760, dur: 0.5, type: 'sine', gain: 0.05, delay: 0.09 }); },
-    find(tier) {
+    /** A find jingle that grows with rarity (level 0 ordinary … 4 the rarest). */
+    find(tier, level = null) {
       const base = { everyday: 523, georgian: 587, elizabethan: 659, medieval: 698, roman: 784 }[tier] || 523;
+      const L = level ?? ({ georgian: 1, elizabethan: 2, medieval: 3, roman: 4 }[tier] || 0);
       [1, 1.25, 1.5, 2].forEach((m, i) => tone({ freq: base * m, dur: 0.6, type: 'triangle', gain: 0.07, delay: i * 0.11 }));
+      if (L >= 1) {
+        // a shimmer of high bells
+        for (let i = 0; i < 4 + L * 2; i++) tone({ freq: base * 4 * [1, 1.25, 1.5, 2][i % 4], dur: 0.9, type: 'sine', gain: 0.025, delay: 0.45 + i * 0.07, pan: (i % 2 ? 0.5 : -0.5) });
+      }
+      if (L >= 2) {
+        // a second, higher arpeggio with long bell decay
+        [2, 2.5, 3, 4].forEach((m, i) => tone({ freq: base * m, dur: 1.6, type: 'sine', gain: 0.05, delay: 0.9 + i * 0.13 }));
+      }
+      if (L >= 3) {
+        // a low swelling chord underneath
+        for (const m of [0.5, 0.75, 1]) tone({ freq: base * m, dur: 2.6, type: 'triangle', gain: 0.045, delay: 0.2 });
+      }
+      if (L >= 4) {
+        // a small fanfare: I – IV – V – I, with drum hits
+        const chords = [[1, 1.25, 1.5], [1.333, 1.667, 2], [1.5, 1.875, 2.25], [2, 2.5, 3]];
+        chords.forEach((c, k) => {
+          for (const m of c) tone({ freq: base * m * 0.5, dur: k === 3 ? 2.2 : 0.55, type: 'sawtooth', gain: 0.03, delay: 1.6 + k * 0.5 });
+          tone({ freq: 90, to: 45, dur: 0.35, type: 'sine', gain: 0.25, delay: 1.6 + k * 0.5 });
+        });
+      }
     },
     bin() {
       tone({ freq: 110, to: 60, dur: 0.3, type: 'sine', gain: 0.25 });
