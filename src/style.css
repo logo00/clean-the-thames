@@ -363,8 +363,8 @@ body { -webkit-touch-callout: none; }
 body.permit-1 #btn-scrape { display: block; }
 #dig-buttons .key { display: inline-block; margin-left: 4px; padding: 0 5px; border: 1px solid rgba(241, 236, 226, 0.45); border-radius: 4px; font-size: 11px; line-height: 16px; opacity: 0.85; }
 body.touch #dig-buttons .key { display: none; }
-#btn-whistle { min-width: 0 !important; }
-#btn-whistle.on { background: rgba(47, 112, 70, 0.85); }
+#btn-whistle, #btn-hum { min-width: 0 !important; }
+#btn-whistle.on, #btn-hum.on { background: rgba(47, 112, 70, 0.85); }
 #btn-dig { display: none; }
 body.permit-2 #btn-dig { display: block; }
 body:not(.touch) #dig-buttons { bottom: 20px; flex-direction: row; }

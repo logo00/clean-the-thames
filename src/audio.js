@@ -1,8 +1,33 @@
 // All sound is synthesised with the Web Audio API: no audio files.
 // Ambience: a faint river murmur, the occasional gentle wash of a wave (more likely near the
 // water's edge), a low city hum, gulls, and soft rain when it drizzles.
-// Effects: footsteps (crunchy on gravel, squelchy on mud), pickups, finds, the bin.
+// Effects: footsteps (mostly squelchy, with the odd crunch on gravel), pickups, finds, the bin, tunes.
 const MUTE_KEY = 'clean-the-thames:muted';
+
+// Public-domain tunes for whistling and humming: [MIDI note, beats]. Openings only.
+const TUNES = [
+  { name: 'London Bridge Is Falling Down', bpm: 120, notes: [[67, 1.5], [69, 0.5], [67, 1], [65, 1], [64, 1], [65, 1], [67, 2], [62, 1], [64, 1], [65, 2], [64, 1], [65, 1], [67, 2],
+    [67, 1.5], [69, 0.5], [67, 1], [65, 1], [64, 1], [65, 1], [67, 2], [62, 2], [67, 2], [64, 1], [60, 3]] },
+  { name: 'Greensleeves', bpm: 160, notes: [[69, 1], [72, 2], [74, 1], [76, 1.5], [77, 0.5], [76, 1], [74, 2], [71, 1], [67, 1.5], [69, 0.5], [71, 1], [72, 2], [69, 1],
+    [69, 1.5], [68, 0.5], [69, 1], [71, 2], [68, 1], [64, 3]] },
+  { name: 'What Shall We Do with the Drunken Sailor', bpm: 104, notes: [
+    [69, 0.5], [69, 0.25], [69, 0.25], [69, 0.5], [69, 0.25], [69, 0.25], [69, 0.5], [62, 0.5], [65, 0.5], [69, 0.5],
+    [67, 0.5], [67, 0.25], [67, 0.25], [67, 0.5], [67, 0.25], [67, 0.25], [67, 0.5], [60, 0.5], [64, 0.5], [67, 0.5],
+    [69, 0.5], [69, 0.25], [69, 0.25], [69, 0.5], [69, 0.25], [69, 0.25], [69, 0.5], [71, 0.5], [72, 0.5], [74, 0.5],
+    [72, 0.5], [69, 0.5], [67, 0.5], [64, 0.5], [62, 1], [62, 1]] },
+  { name: 'Daisy Bell', bpm: 200, notes: [[79, 3], [76, 3], [72, 3], [67, 3], [69, 1], [71, 1], [72, 1], [69, 2], [72, 1], [67, 6],
+    [74, 3], [79, 3], [76, 3], [72, 3], [69, 1], [71, 1], [72, 1], [74, 2], [76, 1], [74, 6]] },
+  { name: 'God Save the King', bpm: 88, notes: [[67, 1], [67, 1], [69, 1], [66, 1.5], [67, 0.5], [69, 1], [71, 1], [71, 1], [72, 1], [71, 1.5], [69, 0.5], [67, 1],
+    [69, 1], [67, 1], [66, 1], [67, 3]] },
+  { name: 'the Westminster Chimes', bpm: 84, notes: [[68, 1], [66, 1], [64, 1], [59, 2], [64, 1], [68, 1], [66, 1], [59, 2],
+    [64, 1], [66, 1], [68, 1], [64, 2], [68, 1], [64, 1], [66, 1], [59, 2]] },
+  { name: 'Hot Cross Buns', bpm: 112, notes: [[64, 1], [62, 1], [60, 2], [64, 1], [62, 1], [60, 2],
+    [60, 0.5], [60, 0.5], [60, 0.5], [60, 0.5], [62, 0.5], [62, 0.5], [62, 0.5], [62, 0.5], [64, 1], [62, 1], [60, 2]] },
+  { name: 'Twinkle, Twinkle, Little Star', bpm: 112, notes: [[60, 1], [60, 1], [67, 1], [67, 1], [69, 1], [69, 1], [67, 2], [65, 1], [65, 1], [64, 1], [64, 1], [62, 1], [62, 1], [60, 2]] },
+  { name: 'Auld Lang Syne', bpm: 96, notes: [[60, 1], [65, 1.5], [65, 0.5], [65, 1], [69, 1], [67, 1.5], [65, 0.5], [67, 1], [69, 0.5], [67, 0.5],
+    [65, 1.5], [65, 0.5], [69, 1], [72, 1], [74, 3]] },
+];
+for (const t of TUNES) t.mean = t.notes.reduce((s, [m]) => s + m, 0) / t.notes.length;
 
 export function createAudio() {
   let ctx = null, master = null, waterGain = null, noiseBuf = null;
@@ -156,9 +181,62 @@ export function createAudio() {
     },
     /** A boat's wake breaking on the beach. */
     wake(amp) { if (ctx) wave(Math.min(0.12, 0.03 + amp * 0.3)); },
+    /** A footstep: a soft wet squelch in the mud, or (onMud false) a low crunch of gravel. */
     step(onMud) {
-      if (onMud) burst({ dur: 0.12, type: 'lowpass', freq: 420, q: 2, gain: 0.25 });
-      else burst({ dur: 0.07, type: 'highpass', freq: 1800 + Math.random() * 800, q: 0.7, gain: 0.12 });
+      if (!ctx) return;
+      const t = now();
+      const pan = (Math.random() - 0.5) * 0.3;
+      if (onMud) {
+        // squelch: muffled noise whose filter closes as the boot sinks in, then a little suck as it lifts
+        const src = ctx.createBufferSource();
+        src.buffer = noiseBuf;
+        const f = ctx.createBiquadFilter();
+        f.type = 'lowpass';
+        f.Q.value = 4 + Math.random() * 3;
+        const top = 700 + Math.random() * 300;
+        f.frequency.setValueAtTime(top, t);
+        f.frequency.exponentialRampToValueAtTime(160, t + 0.16);
+        const g = ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t);
+        g.gain.exponentialRampToValueAtTime(0.32, t + 0.025); // soft onset, not a click
+        g.gain.exponentialRampToValueAtTime(0.0001, t + 0.2);
+        src.connect(f).connect(g).connect(master);
+        src.start(t, Math.random() * 1.5, 0.25);
+        // the suck of the boot pulling free: a short rising, resonant blip
+        const s2 = ctx.createBufferSource();
+        s2.buffer = noiseBuf;
+        const f2 = ctx.createBiquadFilter();
+        f2.type = 'bandpass';
+        f2.Q.value = 9;
+        const t2 = t + 0.11 + Math.random() * 0.04;
+        f2.frequency.setValueAtTime(320, t2);
+        f2.frequency.exponentialRampToValueAtTime(620 + Math.random() * 200, t2 + 0.07);
+        const g2 = ctx.createGain();
+        g2.gain.setValueAtTime(0.0001, t2);
+        g2.gain.exponentialRampToValueAtTime(0.22 * (0.5 + Math.random() * 0.5), t2 + 0.015);
+        g2.gain.exponentialRampToValueAtTime(0.0001, t2 + 0.08);
+        s2.connect(f2).connect(g2).connect(master);
+        s2.start(t2, Math.random() * 1.5, 0.1);
+      } else {
+        // crunch: a quick cluster of small, mid-pitched grains over a dull thud (no hiss)
+        burst({ dur: 0.07, type: 'lowpass', freq: 260, q: 1, gain: 0.22, pan });
+        const n = 4 + Math.floor(Math.random() * 4);
+        for (let i = 0; i < n; i++) {
+          const src = ctx.createBufferSource();
+          src.buffer = noiseBuf;
+          const f = ctx.createBiquadFilter();
+          f.type = 'bandpass';
+          f.frequency.value = 700 + Math.random() * 900;
+          f.Q.value = 2.5;
+          const g = ctx.createGain();
+          const ti = t + i * (0.01 + Math.random() * 0.014);
+          g.gain.setValueAtTime(0.0001, ti);
+          g.gain.exponentialRampToValueAtTime(0.09 + Math.random() * 0.06, ti + 0.004);
+          g.gain.exponentialRampToValueAtTime(0.0001, ti + 0.03);
+          src.connect(f).connect(g).connect(master);
+          src.start(ti, Math.random() * 1.5, 0.04);
+        }
+      }
     },
     pickup(kind) {
       burst({ dur: 0.14, type: 'bandpass', freq: 2600, q: 0.8, gain: 0.18 });
@@ -166,24 +244,18 @@ export function createAudio() {
     },
     glint() { tone({ freq: 1320, dur: 0.4, type: 'sine', gain: 0.07 }); tone({ freq: 1760, dur: 0.5, type: 'sine', gain: 0.05, delay: 0.09 }); },
     /**
-     * Whistle or hum a little made-up tune: a short pentatonic phrase that wanders and comes home.
-     * Whistling is a high, breathy sine with vibrato and slides between notes; humming is a soft,
-     * low, muffled tone. Returns the length in seconds.
+     * Whistle or hum the opening of a well-known public-domain tune (traditional songs, nursery
+     * rhymes, and pieces whose composers died long ago). Whistling is a high, breathy sine with
+     * vibrato and slides between notes; humming is soft, low and muffled.
+     * Returns { len (seconds), name }, or null before the audio has started.
      */
-    tune(kind = 'whistle') {
-      if (!ctx) return 0;
+    tune(kind = 'whistle', pick = null) {
+      if (!ctx) return null;
       const whistle = kind === 'whistle';
-      const SCALE = [0, 2, 4, 7, 9, 12, 14, 16]; // major pentatonic, a bit over an octave
-      const root = whistle ? 880 + Math.random() * 300 : 150 + Math.random() * 60;
-      const n = 6 + Math.floor(Math.random() * 6);
-      let step = Math.floor(Math.random() * 4);
-      const notes = [];
-      for (let i = 0; i < n; i++) {
-        if (i === n - 1) step = Math.random() < 0.5 ? 0 : 5; // end on the home note
-        else step = Math.max(0, Math.min(SCALE.length - 1, step + [-2, -1, -1, 1, 1, 2, 0][Math.floor(Math.random() * 7)]));
-        const long = i === n - 1 || Math.random() < 0.25;
-        notes.push({ f: root * 2 ** (SCALE[step] / 12), d: (long ? 0.42 : 0.2) * (whistle ? 1 : 1.25) });
-      }
+      const T = pick ? TUNES.find((t) => t.name === pick) || TUNES[0] : TUNES[Math.floor(Math.random() * TUNES.length)];
+      const shift = Math.round((whistle ? 83 : 50) - T.mean); // whistled high, hummed low
+      const beat = (60 / T.bpm) * (whistle ? 1 : 1.12);
+      const notes = T.notes.map(([m, b]) => ({ f: 440 * 2 ** ((m + shift - 69) / 12), d: b * beat }));
       const t0 = now() + 0.05;
       const total = notes.reduce((t, x) => t + x.d, 0);
       const o = ctx.createOscillator();
@@ -225,7 +297,7 @@ export function createAudio() {
       }
       o.start(t0); lfo.start(t0);
       o.stop(t + 0.4); lfo.stop(t + 0.4);
-      return total;
+      return { len: total, name: T.name };
     },
     /** A find jingle that grows with rarity (level 0 ordinary … 4 the rarest). */
     find(tier, level = null) {

@@ -513,7 +513,7 @@ window.addEventListener('keydown', (e) => {
 // ---------------------------------------------------------------- whistling and humming
 const whistleBtn = document.getElementById('btn-whistle');
 let tuneUntil = 0;
-const REPLIES = ['Someone whistles back from along the beach.', 'A mudlark hums along for a bar or two.', '“Lovely tune!” calls a mudlark.', 'Another mudlark picks up the tune.'];
+const REPLIES = ['Someone along the beach joins in.', 'A mudlark picks up the tune.', '“Lovely! I know that one,” calls a mudlark.', 'Another mudlark carries it on.'];
 function floatNote(sym) {
   // a little note rising from the player's head
   const v = player.root.position.clone();
@@ -532,17 +532,21 @@ function floatNote(sym) {
 function playTune(kind) {
   const now = performance.now() / 1000;
   if (now < tuneUntil || modalOpen()) return;
-  const len = audio.tune(kind);
-  if (!len) return;
+  const t = audio.tune(kind);
+  if (!t) return;
+  const len = t.len;
   tuneUntil = now + len + 0.3;
-  whistleBtn.classList.add('on');
-  setTimeout(() => whistleBtn.classList.remove('on'), (len + 0.3) * 1000);
+  const btn = kind === 'whistle' ? whistleBtn : humBtn;
+  btn.classList.add('on');
+  setTimeout(() => btn.classList.remove('on'), (len + 0.3) * 1000);
+  const title = t.name.startsWith('the ') ? t.name : `“${t.name}”`;
+  ui.toast(`♪ You ${kind === 'whistle' ? 'whistle' : 'hum'} ${title}`);
   const syms = kind === 'whistle' ? ['♪', '♫', '♬'] : ['♩', '♪'];
   for (let i = 0; i < Math.ceil(len / 0.45); i++) setTimeout(() => floatNote(syms[i % syms.length]), i * 450);
-  // a mudlark nearby sometimes answers
+  // a mudlark nearby sometimes joins in with the same tune
   const near = mudlarks.figures.some((f) => Math.hypot(f.root.position.x - state.x, f.root.position.z - state.z) < 30);
   if (near && Math.random() < 0.5) {
-    setTimeout(() => { audio.tune(kind); ui.toast(REPLIES[Math.floor(Math.random() * REPLIES.length)]); }, (len + 0.8) * 1000);
+    setTimeout(() => { audio.tune(kind, t.name); ui.toast(REPLIES[Math.floor(Math.random() * REPLIES.length)]); }, (len + 0.8) * 1000);
   }
 }
 window.addEventListener('keydown', (e) => {
@@ -550,12 +554,9 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyH') playTune('whistle');
   if (e.code === 'KeyJ') playTune('hum');
 });
-// tap to whistle; press and hold (or shift-click) to hum
-let holdTimer = 0, held = false;
-whistleBtn.addEventListener('pointerdown', () => { held = false; holdTimer = setTimeout(() => { held = true; playTune('hum'); }, 500); });
-for (const ev of ['pointerup', 'pointerleave', 'pointercancel']) whistleBtn.addEventListener(ev, () => clearTimeout(holdTimer));
-whistleBtn.addEventListener('click', (e) => { if (!held) playTune(e.shiftKey ? 'hum' : 'whistle'); held = false; });
-whistleBtn.addEventListener('contextmenu', (e) => e.preventDefault());
+const humBtn = document.getElementById('btn-hum');
+whistleBtn.addEventListener('click', () => playTune('whistle'));
+humBtn.addEventListener('click', () => playTune('hum'));
 document.getElementById('btn-scrape').addEventListener('click', () => startWork(1));
 document.getElementById('btn-dig').addEventListener('click', () => startWork(2));
 
@@ -734,7 +735,11 @@ function tick() {
   state.stepDist = (state.stepDist || 0) + state.speed * dt;
   if (state.stepDist > 0.72) {
     state.stepDist = 0;
-    if (fNow) audio.step(mudAt(fNow.s, fNow.w, fNow.side) > 0.5 || fNow.h < tide.level + 0.3);
+    // mostly a squelch; on dry, gravelly ground, now and then a crunch
+    if (fNow) {
+      const gravel = mudAt(fNow.s, fNow.w, fNow.side) < 0.25 && fNow.h > tide.level + 0.6;
+      audio.step(!(gravel && Math.random() < 0.35));
+    }
   }
   weather.update(dt, time, camera.position);
   if (fNow) audio.update(dt, Math.max(0, Math.min(1, 1 - (fNow.h - tide.level) / 1.5)), weather.rain);
