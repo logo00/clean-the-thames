@@ -370,3 +370,24 @@ body.permit-2 .permit2-hint { display: inline; }
 .cab-item { position: relative; }
 .recorded { position: absolute; top: 4px; right: 4px; font-size: 9px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; background: #d8b45a; color: #1c1c1c; border-radius: 6px; padding: 1px 5px; }
 .cab-permit { font-size: 12px; color: #e8d69a; margin: 4px 0 2px; }
+
+/* ---------- Cabinet tabs: Today, Achievements, Stats ---------- */
+.cab-tabs { display: flex; gap: 6px; margin-top: 10px; flex-wrap: wrap; }
+.cab-tabs button { font: inherit; font-size: 13px; color: var(--ink); background: rgba(255,255,255,0.05); border: 1px solid var(--line); border-radius: 999px; padding: 6px 12px; cursor: pointer; }
+.cab-tabs button.on { background: #2f7046; border-color: #4f9c68; }
+.goal-row { display: grid; grid-template-columns: 1fr 120px 54px; gap: 10px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); font-size: 14px; }
+.goal-row.done .goal-text { color: #9df58a; }
+.goal-bar { height: 8px; }
+.goal-fill { height: 100%; background: #7fbf6a; }
+.goal-n { font-size: 12px; opacity: 0.75; text-align: right; font-variant-numeric: tabular-nums; }
+.ach-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
+.ach { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; opacity: 0.55; background: rgba(255,255,255,0.03); }
+.ach.got { opacity: 1; border-color: #d8b45a; background: rgba(216,180,90,0.08); }
+.ach-name { font-weight: 700; font-size: 13px; }
+.ach-text { font-size: 12px; opacity: 0.85; margin-top: 2px; }
+.ach-date { font-size: 11px; opacity: 0.6; margin-top: 4px; }
+.stat-grid { display: grid; grid-template-columns: 1fr auto; gap: 4px 16px; font-size: 14px; margin-top: 8px; }
+.stat-k { opacity: 0.85; }
+.stat-v { font-variant-numeric: tabular-nums; text-align: right; }
+.stat-h { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; margin: 16px 0 4px; }
+@media (max-width: 520px) { .goal-row { grid-template-columns: 1fr 70px 46px; font-size: 13px; } }

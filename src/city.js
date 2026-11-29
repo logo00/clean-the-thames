@@ -30,6 +30,9 @@ function pickColour(b, rand) {
 class Batch {
   constructor() { this.pos = []; this.uv = []; this.col = []; }
   tri(a, b, c, ua, ub, uc, col) {
+    // roofs and ground: make sure the face points up (so it can be drawn one-sided)
+    const ny = (b[2] - a[2]) * (c[0] - a[0]) - (b[0] - a[0]) * (c[2] - a[2]);
+    if (ny < 0) { [b, c] = [c, b]; [ub, uc] = [uc, ub]; }
     this.pos.push(...a, ...b, ...c);
     this.uv.push(...ua, ...ub, ...uc);
     for (let i = 0; i < 3; i++) this.col.push(col[0], col[1], col[2]);
@@ -48,8 +51,8 @@ class Batch {
     g.computeVertexNormals();
     g.computeBoundingSphere();
     const m = new THREE.Mesh(g, material);
-    m.castShadow = true;
-    m.receiveShadow = true;
+    m.castShadow = false;   // city shadows are rarely visible from the foreshore and cost a lot
+    m.receiveShadow = false;
     return m;
   }
 }
@@ -59,6 +62,7 @@ const rgb = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]
 function addBuilding(b, batches, rand) {
   const n = b.p.length / 2;
   if (n < 3) return;
+  if (b.h >= 300) return; // the Shard is hand-built in landmarks.js
   const ring = [];
   for (let i = 0; i < n; i++) ring.push([b.p[i * 2], b.p[i * 2 + 1]]);
   const y0 = GROUND - 0.3 + (b.mh || 0);
@@ -66,10 +70,14 @@ function addBuilding(b, batches, rand) {
   // untagged tall offices and flats are usually glass; historic towers and spired parts are not
   const modern = ['office', 'commercial', 'apartments', 'residential', 'hotel', 'yes'].includes(b.t);
   const glass = b.g || (!b.c && !b.r && modern && b.h > 45 && rand() < 0.7);
-  const colour = glass ? '#a9b8c4' : pickColour(b, rand);
+  // tall, slender, many-sided structures are chimneys (Battersea Power Station): plain white, no windows
+  let area = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) area += ring[j][0] * ring[i][1] - ring[i][0] * ring[j][1];
+  const chimney = n >= 7 && Math.abs(area / 2) < 160 && b.h > 60;
+  const colour = chimney ? '#ece9e0' : glass ? '#a9b8c4' : pickColour(b, rand);
   const tint = 0.92 + rand() * 0.16;
   const top = rgb(colour, tint), bottom = rgb(colour, tint * 0.72);
-  const walls = glass ? batches.glass : batches.walls;
+  const walls = chimney ? batches.roofs : glass ? batches.glass : batches.walls;
 
   // walls: the ring is counter-clockwise in (x, z), so the outside is to the right of each edge
   let u = 0;
@@ -137,17 +145,57 @@ function addGreen(g, batch) {
   }
 }
 
+/** Roads as flat ribbons: pavement edges, tarmac, and dashed centre lines on the wider roads. */
+function addRoad(rd, batch) {
+  const n = rd.p.length / 2;
+  if (n < 2) return;
+  const pts = [];
+  for (let i = 0; i < n; i++) pts.push([rd.p[i * 2], rd.p[i * 2 + 1]]);
+  const strip = (half, y, col) => {
+    for (let i = 0; i < n - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az) || 1;
+      const nx = -(bz - az) / len * half, nz = (bx - ax) / len * half;
+      // extend each piece slightly so joins don't show gaps
+      const ex = (bx - ax) / len * Math.min(half, 2), ez = (bz - az) / len * Math.min(half, 2);
+      const A = [ax - ex + nx, y, az - ez + nz], B = [ax - ex - nx, y, az - ez - nz];
+      const C = [bx + ex - nx, y, bz + ez - nz], D = [bx + ex + nx, y, bz + ez + nz];
+      const U = (q) => [q[0] / 4, q[2] / 4];
+      batch.tri(A, B, C, U(A), U(B), U(C), col);
+      batch.tri(A, C, D, U(A), U(C), U(D), col);
+    }
+  };
+  if (rd.k === 'p') { strip(rd.w / 2, GROUND + 0.035, rgb('#b3ada0')); return; }
+  if (rd.k === 'r') strip(rd.w / 2 + 1.8, GROUND + 0.025, rgb('#a29d92')); // pavements
+  strip(rd.w / 2, GROUND + 0.04, rgb(rd.k === 's' ? '#55534f' : '#3c3c3f'));
+  if (rd.w >= 9) {
+    // dashed white centre line
+    for (let i = 0; i < n - 1; i++) {
+      const [ax, az] = pts[i], [bx, bz] = pts[i + 1];
+      const len = Math.hypot(bx - ax, bz - az);
+      const ux = (bx - ax) / len, uz = (bz - az) / len, px = -uz * 0.08, pz = ux * 0.08;
+      for (let d = 1; d + 3 < len; d += 9) {
+        const x0 = ax + ux * d, z0 = az + uz * d, x1 = x0 + ux * 3, z1 = z0 + uz * 3, y = GROUND + 0.05;
+        const A = [x0 + px, y, z0 + pz], B = [x0 - px, y, z0 - pz], C = [x1 - px, y, z1 - pz], D = [x1 + px, y, z1 + pz];
+        batch.tri(A, B, C, [0, 0], [0, 0], [0, 0], rgb('#e8e8e0'));
+        batch.tri(A, C, D, [0, 0], [0, 0], [0, 0], rgb('#e8e8e0'));
+      }
+    }
+  }
+}
+
 export function createCity(scene, { loadR = 520 } = {}) {
   const mats = {
-    walls: surfaceMaterial(makeWindowTexture(), { side: THREE.DoubleSide }),
-    glass: surfaceMaterial(makeGlassFacadeTexture(), { roughness: 0.35, metalness: 0.2, side: THREE.DoubleSide }),
-    roofs: surfaceMaterial(makeGrainTexture(), { side: THREE.DoubleSide }),
-    green: surfaceMaterial(makeGrainTexture(), { side: THREE.DoubleSide }),
+    // footprints are wound consistently, so walls face outwards and only need one side drawn
+    walls: surfaceMaterial(makeWindowTexture()),
+    glass: surfaceMaterial(makeGlassFacadeTexture(), { roughness: 0.35, metalness: 0.2 }),
+    roofs: surfaceMaterial(makeGrainTexture()),
+    green: surfaceMaterial(makeGrainTexture()),
     bark: surfaceMaterial(makeWoodTexture()),
     leaves: surfaceMaterial(makeGrainTexture()),
   };
   // shared tree geometry (crown and trunk), tinted per instance
-  const crownGeo = new THREE.IcosahedronGeometry(1, 1);
+  const crownGeo = new THREE.IcosahedronGeometry(1, 0); // 20 faces: plenty for a low-poly tree
   const trunkGeo = new THREE.CylinderGeometry(0.25, 0.35, 1, 6).translate(0, 0.5, 0);
   for (const [g, a, b] of [[crownGeo, '#6f7f5a', '#ffffff'], [trunkGeo, '#5a4a3a', '#8a7a62']]) {
     const p = g.attributes.position;
@@ -174,6 +222,7 @@ export function createCity(scene, { loadR = 520 } = {}) {
     for (const b of data.b) addBuilding(b, batches, rand);
     const green = new Batch();
     for (const g of data.g) addGreen(g, green);
+    for (const rd of data.r || []) addRoad(rd, green);
     const group = new THREE.Group();
     for (const [key, batch] of Object.entries(batches)) { const m = batch.mesh(mats[key]); if (m) group.add(m); }
     const gm = green.mesh(mats.green);
@@ -194,7 +243,7 @@ export function createCity(scene, { loadR = 520 } = {}) {
         tint.setHSL(0.24 + rand() * 0.06, 0.32 + rand() * 0.15, 0.3 + rand() * 0.08);
         crowns.setColorAt(i, tint);
       });
-      for (const im of [crowns, trunks]) { im.castShadow = true; im.receiveShadow = true; im.computeBoundingSphere(); group.add(im); }
+      for (const im of [crowns, trunks]) { im.castShadow = false; im.receiveShadow = false; im.computeBoundingSphere(); group.add(im); }
     }
     return group;
   }

@@ -134,10 +134,10 @@ export function createWildlife(scene, { level }) {
     const list = [];
     const r = mulberry32(Math.round(s0) * 13 + (side > 0 ? 1 : 2));
     // gulls: a loose group or two near the water
-    const groups = 1 + Math.floor(r() * 2);
+    const groups = r() < 0.75 ? 1 : 0;
     for (let gI = 0; gI < groups; gI++) {
       const sc = s0 + r() * 100;
-      const n = 3 + Math.floor(r() * 6);
+      const n = 3 + Math.floor(r() * 4);
       for (let i = 0; i < n; i++) {
         const c = gull();
         c.kind = 'gull';
@@ -147,9 +147,9 @@ export function createWildlife(scene, { level }) {
       }
     }
     // pigeons pecking about near the wall and along the strandline
-    if (r() < 0.7) {
+    if (r() < 0.5) {
       const sc = s0 + r() * 100;
-      const n = 3 + Math.floor(r() * 6);
+      const n = 3 + Math.floor(r() * 3);
       for (let i = 0; i < n; i++) {
         const c = pigeon();
         c.kind = 'pigeon';
@@ -181,7 +181,7 @@ export function createWildlife(scene, { level }) {
       // keep wildlife in the 100 m stretches around the player on their bank
       const a0 = Math.floor(player.s / 100);
       const want = new Set();
-      for (let a = a0 - 2; a <= a0 + 2; a++) if (a >= 0 && a * 100 < RIVER.length) want.add(`${a}:${player.side}`);
+      for (let a = a0 - 1; a <= a0 + 1; a++) if (a >= 0 && a * 100 < RIVER.length) want.add(`${a}:${player.side}`);
       for (const k of [...flocks.keys()]) if (!want.has(k)) dropArea(k);
       for (const k of want) if (!flocks.has(k)) makeArea(k, Number(k.split(':')[0]) * 100, player.side);
 

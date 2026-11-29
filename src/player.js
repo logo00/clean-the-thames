@@ -2,6 +2,7 @@
 // The look is chosen on the start screen: skin tone, hair colour, and Woman / Man / Other
 // (Other is a non-gendered figure: neutral build, hair tucked under the beanie bar a short fringe).
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { boxUV, verticalGradient, surfaceMaterial } from './geometry.js';
 import { makeClothTexture, makeSoftTexture } from './textures.js';
 
@@ -158,7 +159,28 @@ function buildFigure(body, look) {
   bag.position.set(0, 1.12, -0.25);
   body.add(bag);
 
+  mergeStatic(body, bag);
   return { legs, arms, bag, detector };
+}
+
+/** Merge the figure's fixed parts (torso, head, hat, hair…) into one mesh per material. */
+function mergeStatic(body, keep) {
+  const byMat = new Map();
+  for (const c of [...body.children]) {
+    if (!c.isMesh || c === keep) continue;
+    c.updateMatrix();
+    const g = c.geometry.clone().applyMatrix4(c.matrix);
+    const list = byMat.get(c.material) || [];
+    list.push(g.index ? g.toNonIndexed() : g);
+    byMat.set(c.material, list);
+    body.remove(c);
+    c.geometry.dispose();
+  }
+  for (const [mat, list] of byMat) {
+    const m = new THREE.Mesh(mergeGeometries(list), mat);
+    m.castShadow = true;
+    body.add(m);
+  }
 }
 
 export function buildPlayer(scene, look = DEFAULT_LOOK) {

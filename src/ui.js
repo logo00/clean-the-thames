@@ -2,6 +2,9 @@
 import { FINDS, TIERS, CURIOS } from './items.js';
 import { findThumbnail } from './thumbs.js';
 import { BAG_CAPACITY, CONDITIONS, MUST_REPORT, PERMITS } from './loot.js';
+import { ACHIEVEMENTS } from './goals.js';
+import { RIVER } from './river.js';
+import { TRASH_BY_ID } from './items.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -140,8 +143,79 @@ export function createUI({ onModalChange } = {}) {
     sec.appendChild(grid);
     els.cabBody.appendChild(sec);
   }
+  let cabTab = 'finds';
+  document.getElementById('cab-tabs').addEventListener('click', (e) => {
+    const t = e.target.dataset?.tab;
+    if (!t) return;
+    cabTab = t;
+    for (const b of document.querySelectorAll('#cab-tabs button')) b.classList.toggle('on', b.dataset.tab === t);
+    renderCabinet();
+  });
+  const el = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text != null) e.textContent = text; return e; };
+
+  function renderToday() {
+    const d = progress.daily;
+    els.cabBody.appendChild(el('div', 'cab-permit', 'Three new challenges every day. Each one completed earns 10 reputation.'));
+    for (const c of d?.items || []) {
+      const row = el('div', `goal-row${c.done ? ' done' : ''}`);
+      row.appendChild(el('div', 'goal-text', `${c.done ? '✔ ' : ''}${c.text}`));
+      const bar = el('div', 'bar goal-bar');
+      const fill = el('div', 'goal-fill');
+      fill.style.width = `${Math.round((c.have / c.n) * 100)}%`;
+      bar.appendChild(fill);
+      row.appendChild(bar);
+      row.appendChild(el('div', 'goal-n', `${c.have} / ${c.n}`));
+      els.cabBody.appendChild(row);
+    }
+    els.cabDetail.textContent = 'Challenges reset at midnight.';
+  }
+  function renderAchievements() {
+    const got = progress.achievements || {};
+    const n = ACHIEVEMENTS.filter((a) => got[a.id]).length;
+    els.cabBody.appendChild(el('div', 'cab-permit', `${n} of ${ACHIEVEMENTS.length} achievements`));
+    const grid = el('div', 'ach-grid');
+    for (const a of ACHIEVEMENTS) {
+      const card = el('div', `ach${got[a.id] ? ' got' : ''}`);
+      card.appendChild(el('div', 'ach-name', `${got[a.id] ? '★ ' : ''}${a.name}`));
+      card.appendChild(el('div', 'ach-text', a.text));
+      if (got[a.id]) card.appendChild(el('div', 'ach-date', fmtDate(got[a.id])));
+      grid.appendChild(card);
+    }
+    els.cabBody.appendChild(grid);
+    els.cabDetail.textContent = '';
+  }
+  function renderStats() {
+    const st = progress.stats || {};
+    const km = ((st.distance || 0) / 1000).toFixed(1);
+    const lines = [
+      ['Litter cleared', st.cleared || 0], ['Bags emptied', st.bags || 0], ['Walked', `${km} km`],
+      ['Finds', Object.values(st.eras || {}).reduce((t, x) => t + x, 0)], ['Scrapes / digs', `${st.scrapes || 0} / ${st.digs || 0}`],
+      ['Tides turned', st.tides || 0], ['Access points visited', `${Object.keys(st.visited || {}).length} / ${RIVER.jumps.length}`],
+      ['Bridges passed', `${Object.keys(st.bridges || {}).length} / ${RIVER.bridges.length}`], ['Reputation', progress.rep || 0],
+    ];
+    const tbl = el('div', 'stat-grid');
+    for (const [k, v] of lines) { tbl.appendChild(el('div', 'stat-k', k)); tbl.appendChild(el('div', 'stat-v', String(v))); }
+    els.cabBody.appendChild(tbl);
+    // top litter types and stretches
+    const top = (obj, fmt, n = 8) => Object.entries(obj || {}).sort((a, b) => b[1] - a[1]).slice(0, n).map(([k, v]) => [fmt(k), v]);
+    for (const [title, rows] of [
+      ['Most collected', top(st.litter, (id) => TRASH_BY_ID[id]?.name || id)],
+      ['Busiest stretches (nearest bridge)', top(st.byPlace, (k) => k)],
+    ]) {
+      els.cabBody.appendChild(el('h3', 'stat-h', title));
+      const g = el('div', 'stat-grid');
+      if (!rows.length) g.appendChild(el('div', 'stat-k', 'Nothing yet'));
+      for (const [k, v] of rows) { g.appendChild(el('div', 'stat-k', k)); g.appendChild(el('div', 'stat-v', String(v))); }
+      els.cabBody.appendChild(g);
+    }
+    els.cabDetail.textContent = '';
+  }
+
   function renderCabinet() {
     els.cabBody.innerHTML = '';
+    if (cabTab === 'today') return renderToday();
+    if (cabTab === 'achievements') return renderAchievements();
+    if (cabTab === 'stats') return renderStats();
     for (const [tierId, tier] of Object.entries(TIERS)) {
       cabSection(tier.label, tier.color, FINDS.filter((f) => f.tier === tierId), (f) => progress.found[f.id], 'find');
     }

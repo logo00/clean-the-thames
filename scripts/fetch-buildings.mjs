@@ -27,6 +27,7 @@ const QUERIES = {
   parts: `[out:json][timeout:300];(way["building:part"]${A};relation["building:part"]${A};);out geom;`,
   green: `[out:json][timeout:200];(way["leisure"~"^(park|garden|pitch)$"]${A};way["landuse"~"^(grass|recreation_ground|village_green)$"]${A};);out geom;`,
   trees: `[out:json][timeout:200];node["natural"="tree"]${A};out;`,
+  roads: `[out:json][timeout:240];way["highway"~"^(trunk|primary|secondary|tertiary|unclassified|residential|living_street|pedestrian|service)$"]${A};out geom tags;`,
 };
 
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));

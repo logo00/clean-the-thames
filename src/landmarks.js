@@ -59,7 +59,61 @@ function londonEye() {
   const g = new THREE.Group();
   const frame = new THREE.Mesh(mergeGeometries(white), surfaceMaterial(soft, { roughness: 0.5, metalness: 0.3 }));
   const pods = new THREE.Mesh(mergeGeometries(caps), surfaceMaterial(makeGlassFacadeTexture(), { roughness: 0.25, metalness: 0.2 }));
-  for (const m of [frame, pods]) { m.geometry.computeVertexNormals(); m.castShadow = true; g.add(m); }
+  for (const m of [frame, pods]) { m.geometry.computeVertexNormals(); m.castShadow = false; g.add(m); }
+  return g;
+}
+
+/** The Shard: a tapering glass spire of eight leaning facets, splitting open at the top. */
+function shard() {
+  const g = new THREE.Group();
+  const H = 306, R = 30;
+  const body = new THREE.ConeGeometry(R, H * 0.92, 8, 6, true);
+  body.translate(0, (H * 0.92) / 2, 0);
+  body.scale(1, 1, 0.8);
+  boxUV(body, 4);
+  verticalGradient(body, '#7f95a6', '#cfdde6', 0.03);
+  const glass = surfaceMaterial(makeGlassFacadeTexture(), { roughness: 0.25, metalness: 0.3, side: THREE.DoubleSide });
+  const m = new THREE.Mesh(body, glass);
+  m.castShadow = false;
+  g.add(m);
+  // the shards at the top lean outwards and don't quite meet
+  const tips = [];
+  for (let i = 0; i < 4; i++) {
+    const a = (i / 4) * Math.PI * 2 + 0.4;
+    const t = new THREE.ConeGeometry(3.2, 34, 3).translate(0, 17, 0);
+    t.rotateZ(Math.cos(a) * 0.06).rotateX(Math.sin(a) * 0.06);
+    t.translate(Math.cos(a) * 3, H * 0.86, Math.sin(a) * 2.4);
+    tips.push(prep(t, '#9fb4c4', '#e6eef2'));
+  }
+  const tm = new THREE.Mesh(mergeGeometries(tips), glass);
+  g.add(tm);
+  return g;
+}
+
+/** Four clock faces for Elizabeth Tower (Big Ben): white dials, gilded surrounds, black hands. */
+function clockFaces(tangentAngle) {
+  const g = new THREE.Group();
+  const soft = makeSoftTexture();
+  const mat = surfaceMaterial(soft, { roughness: 0.5 });
+  const lit = new THREE.MeshBasicMaterial({ color: '#f4efdc' });
+  const parts = [];
+  const dials = [];
+  const now = new Date();
+  const hA = ((now.getHours() % 12) + now.getMinutes() / 60) / 12 * Math.PI * 2;
+  const mA = (now.getMinutes() / 60) * Math.PI * 2;
+  for (let k = 0; k < 4; k++) {
+    const yaw = tangentAngle + (k * Math.PI) / 2;
+    const face = new THREE.Group();
+    face.rotation.y = yaw;
+    // gilded square surround and the dial, set just proud of the tower face (tower ~12 m wide)
+    parts.push({ g: new THREE.BoxGeometry(8.4, 8.4, 0.3).translate(0, 0, 6.15), yaw, a: '#8a6a1f', b: '#d8b04a' });
+    dials.push({ g: new THREE.CircleGeometry(3.5, 24).translate(0, 0, 6.32), yaw });
+    parts.push({ g: new THREE.BoxGeometry(0.35, 2.4, 0.1).translate(0, 1.1, 6.4).rotateZ(-hA), yaw, a: '#141414', b: '#2a2a2a', pivot: true });
+    parts.push({ g: new THREE.BoxGeometry(0.22, 3.2, 0.1).translate(0, 1.5, 6.42).rotateZ(-mA), yaw, a: '#141414', b: '#2a2a2a', pivot: true });
+  }
+  const geo = parts.map((p) => prep(p.g.rotateY(p.yaw), p.a, p.b));
+  g.add(new THREE.Mesh(mergeGeometries(geo), mat));
+  g.add(new THREE.Mesh(mergeGeometries(dials.map((d) => d.g.rotateY(d.yaw))), lit));
   return g;
 }
 
@@ -75,5 +129,21 @@ export function buildLandmarks(scene) {
   // local x along the river, local z inland (south bank: inland = -north normal)
   eye.rotation.y = Math.atan2(-f.tz, f.tx);
   if (RIVER.length) scene.add(eye);
+
+  // the Shard, by London Bridge
+  const [sx, sz] = proj(51.5045, -0.0865);
+  const sh = shard();
+  sh.position.set(sx, WALL_TOP - 0.5, sz);
+  sh.rotation.y = 0.35;
+  scene.add(sh);
+
+  // Big Ben's clock faces, about 55 m up Elizabeth Tower, squared to the river
+  const [bx, bz] = proj(51.50073, -0.12465);
+  const br = toRiver(bx, bz, {});
+  const bf = frameAt(br.s);
+  const clocks = clockFaces(Math.atan2(bf.tx, bf.tz));
+  clocks.position.set(bx, WALL_TOP + 55, bz);
+  scene.add(clocks);
+
   return { eye, s };
 }

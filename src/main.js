@@ -18,6 +18,8 @@ import { createWeather } from './weather.js';
 import { createBoats } from './boats.js';
 import { createWildlife } from './wildlife.js';
 import { createMudlarks } from './npcs.js';
+import { createMoorings } from './moorings.js';
+import { blankStats, placeName, ACHIEVEMENTS, today, makeDaily, dailyEvent } from './goals.js';
 import { createAudio } from './audio.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
@@ -33,6 +35,9 @@ const renderer = new THREE.WebGLRenderer({ canvas, antialias: quality.name === '
 renderer.setPixelRatio(Math.min(window.devicePixelRatio, quality.pixelRatio));
 renderer.shadowMap.enabled = true;
 renderer.shadowMap.type = quality.softShadows ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
+// shadows are redrawn every other frame: half the cost, and you can't tell the difference
+renderer.shadowMap.autoUpdate = false;
+let frameNo = 0;
 
 const scene = new THREE.Scene();
 const HORIZON = '#c4ccc9';
@@ -68,7 +73,7 @@ const weather = createWeather(scene, {
 const audio = createAudio();
 const water = createWaterMaterial({ pixel: 0.4, level: tide.level });
 const progress = loadProgress();
-const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a), level: () => tide.level });
+const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a) || moorings.blocks(...a), level: () => tide.level });
 const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
 const city = createCity(scene, { loadR: quality.loadR });
 
@@ -79,6 +84,7 @@ const boats = createBoats(scene, {
   onWake: (amp, delay) => wakes.push({ t0: clock.elapsedTime + delay, amp }),
 });
 const wildlife = createWildlife(scene, { level: () => tide.level });
+const moorings = createMoorings(scene, { level: () => tide.level });
 const mudlarks = createMudlarks(scene, { level: () => tide.level, onGreet: (msg) => ui.toast(msg) });
 function wakeLevel(time) {
   let extra = 0;
@@ -258,7 +264,7 @@ function footing(x, z) {
   const side = r.d >= 0 ? 1 : -1;
   const w = bankAt(r.s, side) - Math.abs(r.d);
   if (w < 0.6) return null;
-  if (world.isBlocked(r.s, w, side, 0.25)) return null;
+  if (world.isBlocked(r.s, w, side, 0.25) || moorings.blocks(r.s, w, side, 0.2)) return null;
   const h = groundHeight(r.s, w, side);
   return { s: r.s, w, side, h, deep: h < tide.level - MAX_WADE };
 }
@@ -279,6 +285,46 @@ function requestPickup(item) {
   if (modalOpen() || state.pick) return;
   if (!bagHasRoomFor(item)) { warnBagFull(clock.elapsedTime); return; }
   state.goal = item;
+}
+
+// ---------------------------------------------------------------- goals: stats, achievements, daily challenges
+progress.stats = { ...blankStats(), ...(progress.stats || {}) };
+progress.achievements = progress.achievements || {};
+if (!progress.daily || progress.daily.date !== today()) progress.daily = makeDaily(today());
+const stats = progress.stats;
+function goalEvent(ev) {
+  for (const c of dailyEvent(progress.daily, ev)) {
+    ui.toast(`Daily challenge complete: ${c.text}! +10 reputation`, 'good');
+    audio.glint();
+    addRep(10);
+  }
+}
+function checkAchievements() {
+  for (const a of ACHIEVEMENTS) {
+    if (progress.achievements[a.id] || !a.test(progress, stats)) continue;
+    progress.achievements[a.id] = Date.now();
+    ui.toast(`Achievement: ${a.name}`, 'good');
+    audio.find('georgian');
+  }
+}
+let goalTimer = 0;
+let lastFalling = null;
+/** Per-frame bookkeeping for stats that build up over time. */
+function trackGoals(dt) {
+  if (state.speed > 0.3) stats.distance += state.speed * dt;
+  if (weather.rain > 0.3) stats.drizzle += dt;
+  if (lastFalling !== null && lastFalling !== tide.falling) stats.tides += 1;
+  lastFalling = tide.falling;
+  if (tide.fraction < 0.03) stats.lowWater = true;
+  for (const j of RIVER.jumps) {
+    if (!stats.visited[j.name] && (j.side === 'north') === (state.side > 0) && Math.abs(j.s - state.s) < 20) {
+      stats.visited[j.name] = Date.now();
+      ui.toast(`Visited ${j.name}`);
+    }
+  }
+  for (const b of RIVER.bridges) if (!stats.bridges[b.name] && Math.abs(b.s - state.s) < 25) stats.bridges[b.name] = Date.now();
+  goalTimer -= dt;
+  if (goalTimer <= 0) { goalTimer = 2; checkAchievements(); }
 }
 
 // ---------------------------------------------------------------- reputation and permits
@@ -319,6 +365,11 @@ function collect(item) {
     progress.bag.push(item.type.id);
     progress.totalTrash += 1;
     addRep(1);
+    stats.cleared += 1;
+    stats.litter[item.type.id] = (stats.litter[item.type.id] || 0) + 1;
+    const place = placeName(item.s);
+    stats.byPlace[place] = (stats.byPlace[place] || 0) + 1;
+    goalEvent({ type: 'litter', id: item.type.id, s: item.s, side: item.side });
     audio.pickup(item.type.id);
     // the low-tide mud holds the best finds
     const lowBonus = item.h < 0 ? 1.6 : 1;
@@ -340,6 +391,9 @@ function collect(item) {
     const condition = rollCondition(Math.random, item.depth || 0);
     rec.best = Math.max(rec.best ?? -1, condition);
     progress.found[f.id] = rec;
+    stats.eras[f.tier] = (stats.eras[f.tier] || 0) + 1;
+    if (f.complete) stats.completes += 1;
+    goalEvent({ type: 'find', tier: f.tier });
     addRep(f.tier === 'georgian' ? REPORT_REP.georgian : MUST_REPORT.has(f.tier) ? 0 : 1);
     ui.showFind(f, {
       condition,
@@ -364,6 +418,7 @@ function inspect(item) {
   rec.count += 1;
   progress.spotted[c.id] = rec;
   if (rec.count === 1) addRep(2);
+  goalEvent({ type: 'curio', id: c.id });
   saveProgress(progress);
   ui.showCurio(c, rec.count === 1);
 }
@@ -402,6 +457,7 @@ function startWork(depth) {
 
 function finishWork(w) {
   const { depth, f } = w;
+  if (depth === 1) { stats.scrapes += 1; goalEvent({ type: 'scrape' }); } else stats.digs += 1;
   // leave a scrape or a hole (holes are backfilled after a while)
   const r = depth === 1 ? 0.38 : 0.55;
   const hole = new THREE.Mesh(new THREE.CircleGeometry(r, 10).rotateX(-Math.PI / 2), holeMat);
@@ -455,6 +511,8 @@ function emptyBagIfAtBin(time) {
   const n = progress.bag.length;
   progress.emptied += n;
   addRep(3);
+  stats.bags += 1;
+  goalEvent({ type: 'bag' });
   progress.bag = [];
   saveProgress(progress);
   refreshStats();
@@ -628,6 +686,7 @@ function tick() {
 
   emptyBagIfAtBin(time);
   updateHoles(time);
+  trackGoals(dt);
 
   let bend = 0;
   if (state.work) bend = 0.85 + Math.sin(state.work.t * 9) * 0.12;
@@ -651,6 +710,7 @@ function tick() {
     const rpNow = world.riverPos(state.x, state.z);
     boats.update(dt, time, { s: rpNow.s, d: rpNow.d });
     wildlife.update(dt, time, { s: state.s, side: state.side, x: state.x, z: state.z });
+    moorings.update(state.s, time);
     mudlarks.update(dt, { s: state.s, side: state.side, x: state.x, z: state.z }, 1 - tide.fraction);
   }
   city.update(state.s);
@@ -675,6 +735,7 @@ function tick() {
   scene.userData.sky.position.copy(camera.position);
 
   water.update(time);
+  if ((frameNo++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }
@@ -777,4 +838,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks, moorings };

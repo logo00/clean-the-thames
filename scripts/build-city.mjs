@@ -139,6 +139,7 @@ const bOsm = await load('buildings');
 const pOsm = await load('parts');
 const gOsm = await load('green');
 const tOsm = await load('trees');
+const rOsm = await load('roads');
 
 function polysOf(e) {
   if (e.type === 'way' && e.geometry) return [e.geometry.filter(Boolean).map(proj)];
@@ -212,13 +213,54 @@ for (const e of tOsm.elements) {
 }
 console.log(`green areas ${green.length}, trees ${trees.length}`);
 
+// roads: drawn on the ground behind the embankment (bridges and tunnels are skipped)
+const ROAD_W = { trunk: 14, primary: 12, secondary: 10, tertiary: 9, unclassified: 7, residential: 7, living_street: 6, service: 4.5, pedestrian: 6 };
+const roads = [];
+function simplifyLine(pts, tol = 1) {
+  if (pts.length < 3) return pts;
+  const [a, b] = [pts[0], pts[pts.length - 1]];
+  let best = 0, bi = 0;
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1;
+  for (let i = 1; i < pts.length - 1; i++) {
+    const d = Math.abs((b[0] - a[0]) * (a[1] - pts[i][1]) - (a[0] - pts[i][0]) * (b[1] - a[1])) / len;
+    if (d > best) { best = d; bi = i; }
+  }
+  return best > tol ? [...simplifyLine(pts.slice(0, bi + 1), tol).slice(0, -1), ...simplifyLine(pts.slice(bi), tol)] : [a, b];
+}
+for (const e of rOsm.elements) {
+  const t = e.tags || {};
+  if (!e.geometry || t.bridge || t.tunnel || t.layer && Number(t.layer) < 0) continue;
+  const w = ROAD_W[t.highway];
+  if (!w) continue;
+  // keep only runs of points that sit behind the river wall
+  let run = [];
+  const flush = () => {
+    if (run.length >= 2) {
+      const pts = simplifyLine(run);
+      const mid = pts[Math.floor(pts.length / 2)];
+      const rp = toRiver(mid);
+      if (rp) roads.push({ s: Math.round(rp.s), k: t.highway === 'pedestrian' ? 'p' : t.highway === 'service' ? 's' : 'r', w, p: pts.flat().map(r1) });
+    }
+    run = [];
+  };
+  for (const g of e.geometry) {
+    if (!g) { flush(); continue; }
+    const p = proj(g);
+    const rp = toRiver(p);
+    if (rp && rp.gap > 17 && rp.gap < MAX_GAP + 40) run.push(p); else flush();
+  }
+  flush();
+}
+console.log(`roads ${roads.length}`);
+
 // ------------------------------------------------------------ tiles
 const tiles = new Map();
 const tileOf = (s) => Math.max(0, Math.floor(s / TILE));
-const add = (s, kind, v) => { const k = tileOf(s); if (!tiles.has(k)) tiles.set(k, { b: [], g: [], t: [] }); tiles.get(k)[kind].push(v); };
+const add = (s, kind, v) => { const k = tileOf(s); if (!tiles.has(k)) tiles.set(k, { b: [], g: [], t: [], r: [] }); tiles.get(k)[kind].push(v); };
 for (const b of [...keep, ...parts]) add(b.rec.s, 'b', b.rec);
 for (const g of green) add(g.s, 'g', g);
 for (const t of trees) add(t.s, 't', [t.x, t.z, t.h]);
+for (const r of roads) add(r.s, 'r', { k: r.k, w: r.w, p: r.p });
 
 await rm('public/data/city', { recursive: true, force: true });
 await mkdir('public/data/city', { recursive: true });

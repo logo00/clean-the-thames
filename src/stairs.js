@@ -1,6 +1,7 @@
 // River stairs down the embankment wall, each with a BAG DROP bin at the foot.
 // Built in a local frame: +x downstream along the wall, +z out towards the river.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { boxUV, heightGradient, verticalGradient, surfaceMaterial } from './geometry.js';
 import { makeStoneBlockTexture, makeSoftTexture } from './textures.js';
 import { WALL_TOP, groundHeight } from './terrain.js';
@@ -96,7 +97,8 @@ export function buildStairs(jump) {
   const group = new THREE.Group();
   const ground = (lx, lz) => groundHeight(s0 + lx, lz, side);
 
-  // steps descend along +x from the top of the wall
+  // steps descend along +x from the top of the wall (all merged into one mesh)
+  const stepGeos = [];
   let x = 0;
   let top = WALL_TOP;
   let i = 0;
@@ -109,13 +111,15 @@ export function buildStairs(jump) {
     g.translate(x + TREAD / 2, top - h / 2, WIDTH / 2);
     boxUV(g, 1.6);
     heightGradient(g, [[g0, '#4b5040'], [g0 + 1.2, '#7d7b6c'], [WALL_TOP, '#b9b3a1']], 0.05, i + 1);
-    const step = new THREE.Mesh(g, m.stone);
-    step.castShadow = step.receiveShadow = true;
-    group.add(step);
+    stepGeos.push(g.toNonIndexed());
     x += TREAD;
     i++;
   }
   const x1 = x;
+  const steps = new THREE.Mesh(mergeGeometries(stepGeos), m.stone);
+  steps.geometry.computeVertexNormals();
+  steps.castShadow = steps.receiveShadow = true;
+  group.add(steps);
 
   // iron handrail on the river side
   const railLen = Math.hypot(x1, WALL_TOP - top);
@@ -123,12 +127,12 @@ export function buildStairs(jump) {
   rail.position.set(x1 / 2, (WALL_TOP + top) / 2 + 0.95, WIDTH - 0.05);
   rail.rotation.z = -Math.atan2(WALL_TOP - top, x1);
   group.add(rail);
+  const postGeos = [];
   for (let px = 0.4; px < x1; px += 1.4) {
     const y = WALL_TOP + (top - WALL_TOP) * (px / x1);
-    const post = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.05, 1, 0.05), 0.5), '#1f2622', '#3a4640'), m.metal);
-    post.position.set(px, y + 0.45, WIDTH - 0.05);
-    group.add(post);
+    postGeos.push(verticalGradient(boxUV(new THREE.BoxGeometry(0.05, 1, 0.05).translate(px, y + 0.45, WIDTH - 0.05), 0.5), '#1f2622', '#3a4640').toNonIndexed());
   }
+  if (postGeos.length) group.add(new THREE.Mesh(mergeGeometries(postGeos), m.metal));
 
   // BAG DROP bin at the foot of the stairs
   const bx = x1 + 1.6, bz = 1.1;

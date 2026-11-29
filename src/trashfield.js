@@ -172,6 +172,7 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
         for (let i = items.length - 1; i >= 0; i--) if (items[i].kind !== 'curio' && items[i].h < lvl - 0.08) remove(items[i]);
       }
       for (const it of items) {
+        if (!it.small && it.kind === 'trash') it.mesh.visible = Math.abs(it.x - playerPos.x) + Math.abs(it.z - playerPos.z) < 75;
         if (it.small) {
           // fade in over the last half metre so they don't pop
           const d = Math.hypot(it.x - playerPos.x, it.z - playerPos.z);

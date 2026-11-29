@@ -1,6 +1,7 @@
 // Streams the real river in chunks along the centerline: foreshore on both banks, embankment
 // walls and walkways, water, timber remains, debris scatter, trash and river stairs.
 import * as THREE from 'three';
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js';
 import { RIVER, toWorld, toRiver, bankAt, clampS } from './river.js';
 import { rawHeight, groundHeight, heightAtRiver, groundColor, WALL_TOP, CELL, DENSE_W } from './terrain.js';
 import { surfaceMaterial, boxUV, verticalGradient } from './geometry.js';
@@ -231,18 +232,21 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
   function buildTimber(s0, s1, side) {
     const group = new THREE.Group();
     const r = mulberry32(Math.round(s0) * 7 + (side > 0 ? 3 : 11));
+    // every post in this stretch is merged into a single mesh (one draw call instead of dozens)
+    const geos = [];
+    const tmp = new THREE.Object3D();
     const post = (s, w, h, radius) => {
       if (stairsAt(s, w, side)) return;
       const g = new THREE.CylinderGeometry(radius * 0.85, radius, h, 6);
       g.translate(0, h / 2 - 0.25, 0);
       boxUV(g, 1.2);
       verticalGradient(g, '#2f2a22', '#6e604c', 0.05);
-      const m = new THREE.Mesh(g, mats.wood);
       toWorld(s, side * (bankAt(s, side) - w), xz);
-      m.position.set(xz[0], groundHeight(s, w, side), xz[1]);
-      m.rotation.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.15);
-      m.castShadow = true;
-      group.add(m);
+      tmp.position.set(xz[0], groundHeight(s, w, side), xz[1]);
+      tmp.rotation.set((r() - 0.5) * 0.12, r() * Math.PI, (r() - 0.5) * 0.15);
+      tmp.updateMatrix();
+      g.applyMatrix4(tmp.matrix);
+      geos.push(g.index ? g.toNonIndexed() : g);
     };
     if (r() < 0.45) {
       const sJ = s0 + 8 + r() * (s1 - s0 - 16);
@@ -253,6 +257,13 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
       const sC = s0 + 5 + r() * (s1 - s0 - 30);
       const len = 12 + r() * 12;
       for (let s = sC; s < sC + len; s += 1.8) post(s, 2.2, 0.9 + r() * 0.3, 0.12);
+    }
+    if (geos.length) {
+      const m = new THREE.Mesh(mergeGeometries(geos), mats.wood);
+      m.geometry.computeVertexNormals();
+      m.castShadow = true;
+      m.receiveShadow = true;
+      group.add(m);
     }
     return group;
   }
