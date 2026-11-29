@@ -8,7 +8,10 @@ import { surfaceMaterial, boxUV, verticalGradient } from './geometry.js';
 import { makeGrainTexture, makeStoneBlockTexture, makePavingTexture, makeWoodTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
 import { createScatterKit } from './scatter.js';
-import { buildAccess, SLIP_HALF } from './stairs.js';
+import { buildAccess, buildWallBin, wallBinSpots, SLIP_HALF } from './stairs.js';
+import { pierAt } from './moorings.js';
+
+const WALL_BINS = wallBinSpots(pierAt);
 import { buildRelics } from './relics.js';
 import { buildBridge } from './bridges.js';
 
@@ -68,7 +71,7 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
     paving: surfaceMaterial(makePavingTexture()),
     wood: surfaceMaterial(makeWoodTexture()),
   };
-  const scatterKit = createScatterKit({ density: quality.scatterDensity ?? 1 });
+  const scatterKit = createScatterKit({ density: quality.scatterDensity ?? 1, lite: quality.name === 'low' });
   const chunks = new Map();
   const stairsActive = [];
   const blockers = [];
@@ -290,6 +293,15 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
         stairsActive.push(st);
         ch.group.add(st.group);
         ch.solid.push(...st.blockers);
+      }
+    }
+    // extra BAG DROP bins along the wall between access points
+    for (const b of WALL_BINS) {
+      if (b.s >= s0 && b.s < s1) {
+        const st = buildWallBin(b.s, b.side);
+        ch.stairs.push(st);
+        stairsActive.push(st);
+        ch.group.add(st.group);
       }
     }
     for (const b of RIVER.bridges) {

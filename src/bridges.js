@@ -637,8 +637,8 @@ const CONFIGS = {
     tower: '#e6e3da', cable: '#b8392e', girder: '#e6e3da', color: '#e6e3da', stone: '#a9a393', parapet: 'rail', rail: '#b8392e', lamps: true, lampColor: '#b8392e' },
   'Grosvenor Bridge': { type: 'ironArch', spans: 4, deckY: 11.5, width: 48, deckThick: 1.2, springY: 4, crownGap: 0.5, ribs: 12, arch: 'segmental',
     color: '#d3d1c7', stone: '#a9a393', parapet: 'rail', rail: '#9a9a92' },
-  'Vauxhall Bridge': { type: 'ironArch', spans: 5, deckY: 12, width: 24, deckThick: 1.2, springY: 3.5, crownGap: 0.5, ribs: 7, arch: 'segmental',
-    color: '#a5392b', accent: '#e3d6a8', stone: '#b0aa9a', parapet: 'rail', rail: '#a5392b', lamps: true, lampColor: '#2a2a2a', extras: ['statues'] },
+  'Vauxhall Bridge': { type: 'ironArch', spans: 5, deckY: 12, width: 24, deckThick: 1.2, springY: 5.2, crownGap: 0.5, ribs: 7, arch: 'segmental',
+    color: '#a5392b', accent: '#e8c84a', stone: '#b0aa9a', parapet: 'rail', rail: '#e8c84a', lamps: true, lampColor: '#2a2a2a', extras: ['statues'] },
   'Lambeth Bridge': { type: 'ironArch', spans: 5, deckY: 12, width: 18, deckThick: 1.2, springY: 3.5, crownGap: 0.5, ribs: 6, arch: 'segmental',
     color: '#b4372d', accent: '#d8c9a0', stone: '#b5ae9d', parapet: 'rail', rail: '#b4372d', lamps: true, lampColor: '#2a2a2a', extras: ['obelisks'] },
   'Westminster Bridge': { type: 'ironArch', spans: 7, deckY: 11.5, width: 26, deckThick: 1.1, springY: 3.8, crownGap: 0.4, ribs: 8, arch: 'segmental',
@@ -657,7 +657,8 @@ const CONFIGS = {
   'Cannon Street Railway Bridge': { type: 'girder', spans: 5, deckY: 11.5, width: 30, deckThick: 1.2, haunch: 3, midDepth: 2.4, material: 'paint',
     color: '#7a7f80', pierColor: '#8b877b', parapet: 'rail', rail: '#5a5f60', extras: ['stationTowers'], beams: [[-15, -7], [-6, 6], [7, 15]] },
   'London Bridge': { type: 'girder', spans: 3, deckY: 12, width: 32, deckThick: 1.2, haunch: 5.5, midDepth: 1.8, material: 'concrete',
-    color: '#bdb9ae', pierColor: '#a9a598', parapet: 'stone', stone: '#c9c5ba', lamps: true, lampColor: '#2a2a2a' },
+    color: '#bdb9ae', pierColor: '#a9a598', parapet: 'stone', stone: '#c9c5ba', lamps: true, lampColor: '#2a2a2a',
+    pierXs: [-52, 52] }, // a 104 m main span between two 79 m side spans
   'Tower Bridge': { type: 'tower', spans: 3, deckY: 13, width: 14, deckThick: 2 },
 };
 
@@ -668,6 +669,7 @@ function piersFor_(b, c, xS, xN) {
     return b.piers.map((p) => ({ x: p.d, tx: Math.max(2.5, p.ld), wz: Math.max(c.width + 2, p.ls - (p.ld * 1.2)) }));
   }
   const out = [];
+  if (c.pierXs) return c.pierXs.map((x) => ({ x, tx: c.pierT || 6, wz: c.width + 3 }));
   for (let i = 1; i <= n; i++) out.push({ x: xS + ((xN - xS) * i) / c.spans, tx: c.pierT || 4, wz: c.width + 3 });
   if (c.brickPiers && b.piers.length) {
     // Hungerford: Brunel's brick towers survive as two of the piers

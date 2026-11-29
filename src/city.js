@@ -6,6 +6,7 @@ import { surfaceMaterial } from './geometry.js';
 import { makeWindowTexture, makeGlassFacadeTexture, makeGrainTexture, makeWoodTexture } from './textures.js';
 import { mulberry32 } from './noise.js';
 import { WALL_TOP } from './terrain.js';
+import { toRiver, bankAt } from './river.js';
 
 const BASE = import.meta.env.BASE_URL || './';
 const GROUND = WALL_TOP;           // street level behind the embankment
@@ -58,6 +59,26 @@ class Batch {
 }
 
 const rgb = (hex, k = 1) => { _c.set(hex); return [_c.r * k, _c.g * k, _c.b * k]; };
+
+/**
+ * On Low quality, leave out buildings you'd never notice: anything deep inland (hidden by the
+ * fog and the front rows) unless it's tall enough to stand out, and small sheds and garages
+ * behind the riverside buildings. Roughly halves the city's triangles on phones.
+ */
+const _rp = {};
+function worthDrawing(b) {
+  const n = b.p.length / 2;
+  let cx = 0, cz = 0, area = 0;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    cx += b.p[i * 2]; cz += b.p[i * 2 + 1];
+    area += b.p[j * 2] * b.p[i * 2 + 1] - b.p[i * 2] * b.p[j * 2 + 1];
+  }
+  toRiver(cx / n, cz / n, _rp);
+  const inland = Math.abs(_rp.d) - bankAt(_rp.s, _rp.d >= 0 ? 1 : -1);
+  if (inland > 230 && b.h < 45) return false;
+  if (inland > 90 && Math.abs(area / 2) < 60 && b.h < 12) return false;
+  return true;
+}
 
 function addBuilding(b, batches, rand) {
   const n = b.p.length / 2;
@@ -184,7 +205,7 @@ function addRoad(rd, batch) {
   }
 }
 
-export function createCity(scene, { loadR = 520 } = {}) {
+export function createCity(scene, { loadR = 520, lite = false } = {}) {
   const mats = {
     // footprints are wound consistently, so walls face outwards and only need one side drawn
     walls: surfaceMaterial(makeWindowTexture()),
@@ -219,7 +240,7 @@ export function createCity(scene, { loadR = 520 } = {}) {
   function buildTile(k, data) {
     const rand = mulberry32(k * 7919 + 1);
     const batches = { walls: new Batch(), glass: new Batch(), roofs: new Batch() };
-    for (const b of data.b) addBuilding(b, batches, rand);
+    for (const b of data.b) if (!lite || worthDrawing(b)) addBuilding(b, batches, rand);
     const green = new Batch();
     for (const g of data.g) addGreen(g, green);
     for (const rd of data.r || []) addRoad(rd, green);

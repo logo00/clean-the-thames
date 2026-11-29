@@ -78,7 +78,7 @@ const water = createWaterMaterial({ pixel: 0.4, level: tide.level });
 const progress = loadProgress();
 const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a) || moorings.blocks(...a), level: () => tide.level });
 const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
-const city = createCity(scene, { loadR: quality.loadR });
+const city = createCity(scene, { loadR: quality.loadR, lite: quality.name === 'low' });
 
 // boat wakes: each one lifts the water at the shore for a few seconds
 const wakes = [];
@@ -112,6 +112,8 @@ const controls = createControls({
 });
 
 const camera = new THREE.PerspectiveCamera(55, 1, 0.1, 2000);
+// on Low, don't draw anything past the fog: it can't be seen anyway
+if (quality.name === 'low') camera.far = quality.fogFar + 80;
 const orbit = createOrbitCamera({
   camera,
   canvas,
@@ -284,7 +286,7 @@ function bagHasRoomFor(item) {
 function warnBagFull(time) {
   if (time - state.lastFullWarn < 2.5) return;
   state.lastFullWarn = time;
-  ui.toast('Bag full: empty it at a BAG DROP bin by the river stairs', 'warn');
+  ui.toast('Bag full: empty it at a green BAG DROP bin at the foot of the wall', 'warn');
   audio.full();
 }
 
@@ -745,7 +747,8 @@ function tick() {
   scene.userData.sky.position.copy(camera.position);
 
   water.update(time);
-  if ((frameNo++ & 1) === 0) renderer.shadowMap.needsUpdate = true;
+  // shadows only need redrawing every other frame (every fourth on Low)
+  if ((frameNo++ & (quality.name === 'low' ? 3 : 1)) === 0) renderer.shadowMap.needsUpdate = true;
   renderer.render(scene, camera);
   requestAnimationFrame(tick);
 }

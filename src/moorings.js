@@ -52,6 +52,10 @@ const PIERS = [
   }
 }
 export const PIER_SITES = SITES.filter((x) => x.kind === 'pier');
+/** True where a river-bus pier and its gangway take up the foot of the wall. */
+export function pierAt(s, side) {
+  return PIER_SITES.some((x) => x.side === side && Math.abs(x.s - s) < 30);
+}
 
 /** A sign board with the pier's name on it. */
 function signTexture(name) {

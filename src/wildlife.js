@@ -88,7 +88,35 @@ function heron() {
     P(new THREE.BoxGeometry(0.02, 0.015, 0.06).translate(0, 1.2, 0.17), '#1b1b1b', '#2b2b2b'),
     P(new THREE.ConeGeometry(0.02, 0.18, 4).rotateX(Math.PI / 2).translate(0, 1.15, 0.33), '#c9a21f', '#e8c23a'),
   ]));
-  return { root };
+  const standing = root.children[0];
+  // in flight a heron tucks its neck back into an S, trails its legs and rows along on huge,
+  // bowed grey wings with dark flight feathers
+  const flying = new THREE.Group();
+  flying.position.y = 0.72;
+  flying.add(M([
+    P(new THREE.IcosahedronGeometry(0.2, 1).scale(0.65, 0.6, 1.35), '#7a8288', '#b9bfc3'),
+    P(new THREE.IcosahedronGeometry(0.07, 1).scale(1, 1, 1.2).translate(0, 0.06, 0.27), '#c9ccce', '#e8eaea'),  // tucked neck
+    P(new THREE.IcosahedronGeometry(0.055, 1).translate(0, 0.08, 0.36), '#e8eaea', '#ffffff'),                   // head
+    P(new THREE.BoxGeometry(0.018, 0.014, 0.05).translate(0, 0.12, 0.34), '#1b1b1b', '#2b2b2b'),
+    P(new THREE.ConeGeometry(0.02, 0.18, 4).rotateX(Math.PI / 2).translate(0, 0.06, 0.5), '#c9a21f', '#e8c23a'),
+    P(new THREE.CylinderGeometry(0.011, 0.011, 0.55, 4).rotateX(Math.PI / 2).translate(-0.035, -0.03, -0.52), '#8a7a5a', '#b0a07a'), // trailing legs
+    P(new THREE.CylinderGeometry(0.011, 0.011, 0.55, 4).rotateX(Math.PI / 2).translate(0.035, -0.03, -0.52), '#8a7a5a', '#b0a07a'),
+  ]));
+  const wings = [];
+  for (const side of [-1, 1]) {
+    const pivot = new THREE.Group();
+    pivot.position.set(side * 0.1, 0.05, 0.02);
+    pivot.add(M([
+      P(new THREE.BoxGeometry(0.5, 0.02, 0.4).translate(side * 0.25, 0, 0), '#6f777d', '#a9b0b5'),        // inner wing
+      P(new THREE.BoxGeometry(0.42, 0.018, 0.34).rotateZ(side * -0.18).translate(side * 0.7, -0.04, -0.02), '#2a2e32', '#4a5056'), // dark outer flight feathers
+      P(new THREE.BoxGeometry(0.5, 0.022, 0.08).translate(side * 0.25, 0.005, 0.17), '#c9ccce', '#e8eaea'), // pale leading edge
+    ]));
+    flying.add(pivot);
+    wings.push(pivot);
+  }
+  flying.visible = false;
+  root.add(flying);
+  return { root, standing, flying, wings };
 }
 
 /** Cormorant: black, standing upright with wings held out to dry. Faces +z. */
@@ -233,14 +261,26 @@ export function createWildlife(scene, { level }) {
             }
           } else if (c.kind === 'heron') {
             c.root.rotation.y = c.yaw;
-            if (dist < 9 && c.state === 'stand') { c.state = 'fly'; c.fly = 0; c.away = Math.atan2(c.root.position.x - player.x, c.root.position.z - player.z); }
+            if (dist < 9 && c.state === 'stand') {
+              c.state = 'fly'; c.fly = 0;
+              c.away = Math.atan2(c.root.position.x - player.x, c.root.position.z - player.z);
+              c.standing.visible = false; c.flying.visible = true;
+            }
             if (c.state === 'fly') {
               c.fly += dt;
+              // slow, deep wingbeats; a glide on outstretched wings as it comes in to land
+              const landing = c.fly > 4;
+              const flap = landing ? -0.15 + Math.sin(time * 3) * 0.08 : Math.sin(time * 5.2) * 0.65;
+              c.wings[0].rotation.z = flap; c.wings[1].rotation.z = -flap;
+              c.flying.rotation.x = landing ? -0.25 : -0.05; // pitch up to land
               c.root.position.x += Math.sin(c.away) * 4 * dt;
               c.root.position.z += Math.cos(c.away) * 4 * dt;
               c.root.position.y += (c.fly < 3 ? 1.5 : -1) * dt;
               c.root.rotation.y = c.away;
-              if (c.fly > 5) { c.state = 'stand'; c.s += (Math.random() < 0.5 ? -1 : 1) * 30; }
+              if (c.fly > 5) {
+                c.state = 'stand'; c.s += (Math.random() < 0.5 ? -1 : 1) * 30;
+                c.standing.visible = true; c.flying.visible = false;
+              }
             }
           } else if (c.kind === 'cormorant') {
             c.root.rotation.y = c.yaw + Math.sin(time * 0.3) * 0.2;

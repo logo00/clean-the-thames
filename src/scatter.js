@@ -109,7 +109,10 @@ const TYPES = [
 ];
 
 /** Shared geometry and materials; builds the debris for one stretch of one bank. */
-export function createScatterKit({ density = 1 } = {}) {
+// on Low quality these small, mostly-unnoticed types are left out: each one is a draw call per stretch of shore
+const LITE_SKIP = new Set(['coal', 'flint', 'chalk', 'mussel', 'reed', 'crumb', 'cap', 'wallreed', 'twig', 'bone']);
+
+export function createScatterKit({ density = 1, lite = false } = {}) {
   const maps = {
     grain: makeGrainTexture(),
     soft: makeSoftTexture(),
@@ -153,6 +156,7 @@ export function createScatterKit({ density = 1 } = {}) {
       return wrackSamples[i] + (wrackSamples[i + 1] - wrackSamples[i]) * (f - i);
     };
     TYPES.forEach((t, ti) => {
+      if (lite && LITE_SKIP.has(t.name)) return;
       const rand = mulberry32(ti * 1000 + Math.round(s0) * 3 + sideSeed + 5000);
       const items = [];
       const push = (s, w, h) => items.push({ s, w, h, r1: rand(), r2: rand(), r3: rand(), r4: rand(), r5: rand(), r6: rand(), v: Math.floor(rand() * t.variants) });

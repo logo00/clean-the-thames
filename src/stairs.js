@@ -5,7 +5,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { boxUV, heightGradient, verticalGradient, surfaceMaterial } from './geometry.js';
 import { makeStoneBlockTexture, makeSoftTexture } from './textures.js';
 import { WALL_TOP, groundHeight } from './terrain.js';
-import { toWorld, headingAt, bankAt } from './river.js';
+import { RIVER, toWorld, headingAt, bankAt } from './river.js';
 
 const RISE = 0.24;
 const TREAD = 0.32;
@@ -46,28 +46,24 @@ function materials() {
 /** A green wheelie bin with a BAG DROP sign; the lid hinges open when you empty your bag. */
 function makeBin(m, side) {
   const bin = new THREE.Group();
-  const body = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.7, 1.05, 0.75), 0.6), '#173d26', '#2f7046'), m.soft);
-  body.position.y = 0.55;
+  // body, wheels and sign post merged into one mesh (one draw call); the lid moves on its own
+  const fixed = [
+    verticalGradient(boxUV(new THREE.BoxGeometry(0.7, 1.05, 0.75).translate(0, 0.55, 0), 0.6), '#173d26', '#2f7046'),
+    ...[-1, 1].map((sx) => verticalGradient(boxUV(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 8).rotateZ(Math.PI / 2).translate(0.32 * sx, 0.12, -0.32), 0.3), '#111111', '#333333')),
+    verticalGradient(boxUV(new THREE.BoxGeometry(0.08, 1.6, 0.08).translate(0.75, 0.8, 0), 0.5), '#2b2b2b', '#4a4a4a'),
+  ].map((g) => (g.index ? g.toNonIndexed() : g));
+  const body = new THREE.Mesh(mergeGeometries(fixed), m.soft);
+  body.geometry.computeVertexNormals();
   const lid = new THREE.Mesh(
     verticalGradient(boxUV(new THREE.BoxGeometry(0.76, 0.08, 0.82).translate(0, 0, 0.41), 0.6), '#12301e', '#245a37'),
     m.soft,
   );
   lid.position.set(0, 1.12, -0.41); // hinge along the back edge
   bin.add(body, lid);
-  for (const sx of [-1, 1]) {
-    const wheel = new THREE.Mesh(
-      verticalGradient(boxUV(new THREE.CylinderGeometry(0.12, 0.12, 0.06, 8).rotateZ(Math.PI / 2), 0.3), '#111111', '#333333'),
-      m.soft,
-    );
-    wheel.position.set(0.32 * sx, 0.12, -0.32);
-    bin.add(wheel);
-  }
-  const post = new THREE.Mesh(verticalGradient(boxUV(new THREE.BoxGeometry(0.08, 1.6, 0.08), 0.5), '#2b2b2b', '#4a4a4a'), m.metal);
-  post.position.set(0.75, 0.8, 0);
   const sign = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.4), m.sign);
   sign.position.set(0.75, 1.5, 0.05);
   if (side < 0) sign.scale.x = -1; // undo the mirror of the south-bank frame so the lettering reads correctly
-  bin.add(post, sign);
+  bin.add(sign);
   bin.traverse((o) => { if (o.isMesh) o.castShadow = true; });
   return { bin, lid };
 }
@@ -162,6 +158,59 @@ export function buildStairs(jump) {
       return Math.hypot(ls - bx, w - bz) < 0.65 + pad;
     },
   };
+}
+
+/**
+ * A BAG DROP bin on its own at the foot of the river wall, between access points, so there's
+ * always one within a short walk. Same shape as a stairs entry so it slots into the same lists.
+ */
+export function buildWallBin(s0, side) {
+  const m = materials();
+  const group = new THREE.Group();
+  const bz = 1.0;
+  const { bin, lid } = makeBin(m, side);
+  bin.position.set(0, groundHeight(s0, bz, side), bz);
+  group.add(bin);
+  placeOnWall(group, s0, side);
+  const binWorld = new THREE.Vector3();
+  bin.getWorldPosition(binWorld);
+  return {
+    group,
+    name: 'BAG DROP bin',
+    side,
+    s: s0,
+    kind: 'bin',
+    bin: { x: binWorld.x, z: binWorld.z, radius: 0.65, lid },
+    blockers: [],
+    blocks(s, w, sideQ, pad = 0) {
+      return sideQ === side && Math.hypot(s - s0, w - bz) < 0.65 + pad;
+    },
+  };
+}
+
+/** Where the extra wall bins go: every ~150 m along each bank, where no stairs bin is close. */
+export function wallBinSpots(skip = () => false) {
+  const out = [];
+  const EVERY = 150;
+  const bad = (s, side) => s < 40 || s > RIVER.length - 40
+    || RIVER.bridges.some((b) => Math.abs(b.s - s) < 35) // not tucked under a bridge
+    || skip(s, side);
+  for (const side of [1, -1]) {
+    const name = side > 0 ? 'north' : 'south';
+    const fixed = [Math.max(40, RIVER.sPutney - 250), ...RIVER.jumps.filter((j) => j.side === name).map((j) => j.s), RIVER.length - 40].sort((a, z) => a - z);
+    // fill each gap between existing bins with evenly spaced ones, nudged clear of bridges and piers
+    for (let i = 0; i < fixed.length - 1; i++) {
+      const a = fixed[i], z = fixed[i + 1];
+      const n = Math.ceil((z - a) / EVERY) - 1;
+      for (let k = 1; k <= n; k++) {
+        const s = a + ((z - a) * k) / (n + 1);
+        for (const off of [0, 12, -12, 24, -24, 36, -36, 50, -50, 65, -65]) {
+          if (!bad(s + off, side)) { out.push({ s: s + off, side }); break; }
+        }
+      }
+    }
+  }
+  return out;
 }
 
 export const SLIP_HALF = 2.8; // half-width of a slipway (the gap it cuts in the river wall)

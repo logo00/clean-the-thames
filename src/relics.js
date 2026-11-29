@@ -357,5 +357,33 @@ export function buildRelics(s0, s1, side, isFree) {
       for (let t = -len / 2; t <= len / 2; t += r * 2) colliders.push({ ...along(p, a, t), side, r: r + 0.1 });
     }
   }
-  return { group, colliders };
+  return { group: mergeByMaterial(group), colliders };
+}
+
+/** Bake every relic into one mesh per material, so a stretch of shore costs a few draw calls. */
+function mergeByMaterial(group) {
+  const byMat = new Map();
+  for (const m of group.children) {
+    if (!m.isMesh) continue;
+    m.updateMatrix();
+    let g = m.geometry.index ? m.geometry.toNonIndexed() : m.geometry.clone();
+    g.applyMatrix4(m.matrix);
+    for (const k of Object.keys(g.attributes)) if (!['position', 'normal', 'uv', 'color'].includes(k)) g.deleteAttribute(k);
+    if (!g.attributes.uv) g.setAttribute('uv', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 2), 2));
+    if (!g.attributes.color) g.setAttribute('color', new THREE.Float32BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+    m.geometry.dispose();
+    if (!byMat.has(m.material)) byMat.set(m.material, []);
+    byMat.get(m.material).push(g);
+  }
+  const out = new THREE.Group();
+  for (const [mat, list] of byMat) {
+    const merged = mergeGeometries(list);
+    list.forEach((g) => g.dispose());
+    if (!merged) continue;
+    const mesh = new THREE.Mesh(merged, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    out.add(mesh);
+  }
+  return out;
 }
