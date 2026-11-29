@@ -6,7 +6,7 @@ import * as THREE from 'three';
 
 export const REACH = 1.9; // metres from the player's feet to grab something
 
-export function createTargeting({ camera, canvas, field, isTouch, onPick }) {
+export function createTargeting({ camera, canvas, field, isTouch, onPick, blind = () => false }) {
   const ndc = new THREE.Vector2();
   const raycaster = new THREE.Raycaster();
   const tmp = new THREE.Vector3();
@@ -63,6 +63,7 @@ export function createTargeting({ camera, canvas, field, isTouch, onPick }) {
     const type = down.type;
     down = null;
     if (moved > 12 || !quick) return;
+    if (blind()) return; // running: not looking
     const item = pickAt(e.clientX, e.clientY, type === 'touch' ? 0.7 : 0.4);
     if (item) onPick(item);
   });
@@ -79,6 +80,7 @@ export function createTargeting({ camera, canvas, field, isTouch, onPick }) {
     get target() { return current; },
     update(time, playerPos) {
       hovered = null;
+      if (blind()) { current = null; ring.visible = false; canvas.classList.remove('over-item'); return; }
       if (mouseInside && lastMouse && !isTouch()) hovered = pickAt(lastMouse.x, lastMouse.y, 0.4);
       canvas.classList.toggle('over-item', !!hovered);
       const autoRadius = isTouch() ? 5 : REACH;

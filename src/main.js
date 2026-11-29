@@ -399,7 +399,9 @@ const aimField = {
   },
   nearest: (...a) => trash.nearest(...a),
 };
-const targeting = createTargeting({ camera, canvas, field: aimField, isTouch, onPick: (it) => (it.kind === 'bird' ? watchBird(it) : requestPickup(it)) });
+// running: you don't see or pick up anything until you slow to a walk
+const isRunning = () => controls.running && state.speed > 3.3;
+const targeting = createTargeting({ camera, canvas, field: aimField, isTouch, blind: isRunning, onPick: (it) => (it.kind === 'bird' ? watchBird(it) : requestPickup(it)) });
 scene.add(targeting.ring);
 
 const state = {
@@ -469,6 +471,7 @@ function warnBagFull(time) {
 
 function requestPickup(item) {
   if (modalOpen() || state.pick) return;
+  if (isRunning()) return;
   if (item.kind === 'find' && !hasSearchPermit()) {
     const left = Math.max(0, BAGS_FOR_PERMIT - (stats.bags || 0));
     ui.toast(`No permit yet: leave it where it lies. Clear ${left} more bag${left === 1 ? '' : 's'} of litter and your permit will arrive.`, 'warn');
@@ -993,6 +996,9 @@ function tick() {
   }
   city.update(state.s);
   endFog.update(state.s);
+  // eyes on the path while running: small things fade from view and come back as you slow
+  trash.look = THREE.MathUtils.clamp(trash.look + (isRunning() ? -dt * 4 : dt * 2), 0, 1);
+  if (isRunning() && state.goal) state.goal = null; // and you won't stop to pick things up
   trash.update(dt, time, player.root.position);
   orbit.update(dt, player.root.position, false, state.heading, state.speed / 3.2);
   if (window.__camOverride) {

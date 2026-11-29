@@ -148,6 +148,8 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
       chunks.delete(key);
       for (let i = items.length - 1; i >= 0; i--) if (items[i].key === key) remove(items[i]);
     },
+    /** 0..1: how much the player is looking (0 while running). Small things fade with it. */
+    look: 1,
     update(dt, time, playerPos) {
       // keep each loaded stretch stocked: new trash washes up out of sight
       respawnTimer -= dt;
@@ -176,7 +178,7 @@ export function createTrashField(scene, { isBlocked = () => false, level = () =>
         if (it.small) {
           // fade in over the last half metre so they don't pop
           const d = Math.hypot(it.x - playerPos.x, it.z - playerPos.z);
-          const k = Math.max(0, Math.min(1, (SMALL_SEEN_AT + 0.25 - d) / 0.5));
+          const k = Math.max(0, Math.min(1, (SMALL_SEEN_AT * this.look + 0.25 - d) / 0.5)) * (this.look > 0.05 ? 1 : 0);
           it.mesh.visible = k > 0;
           it.mesh.scale.setScalar(Math.max(0.001, k) * it.baseScale);
         }

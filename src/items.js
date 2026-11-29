@@ -1145,7 +1145,7 @@ export const CURIOS = [
       part(new THREE.BoxGeometry(0.008, 0.004, 0.012).translate(0.02, 0.003, 0.006), '#3a1e10', '#7a4424', 0.03),
     ]) },
   { id: 'padlock', name: 'Old padlock', weight: 0.8, low: 0.4, mat: 'metal', built: true,
-    why: 'Leave it: it was thrown in on purpose.',
+    why: 'Leave it: an old iron lock is harmless down here, and hauling it off to the waste system would use more energy than it’s worth.',
     text: 'Couples fasten “love locks” to bridge railings and throw the key, or sometimes the whole lock, into the river. Older padlocks come from warehouses, gates and boats.',
     build: () => merge([
       part(new THREE.BoxGeometry(0.035, 0.012, 0.03).translate(0, 0.006, 0), '#3a1e10', '#8a5a2a', 0.03),

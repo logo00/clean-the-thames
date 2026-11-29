@@ -159,12 +159,34 @@ function buildFigure(body, look) {
     brim.position.y = 1.67;
     body.add(brim);
     // metal detector held out in front: shaft, control box and search coil, swept side to side
+    // Built from explicit points so every piece joins up: the group sits at the hand (so it sweeps
+    // about the wrist), an arm cuff behind it, the shaft runs from the cuff through the grip down to
+    // a yoke on top of the search coil, which lies flat just above the ground.
     detector = new THREE.Group();
-    detector.position.set(b.shoulder, 1.05, 0.12);
-    const shaft = part(new THREE.CylinderGeometry(0.012, 0.012, 1.1, 5).rotateX(Math.PI / 2 - 0.75).translate(0, -0.33, 0.38), '#2a2a2a', '#5a5a5a', soft);
-    const boxG = part(new THREE.BoxGeometry(0.07, 0.06, 0.12).translate(0, 0.02, 0.05), '#1b1b1b', '#3a3a3a', soft);
-    const coil = part(new THREE.TorusGeometry(0.12, 0.018, 4, 12).rotateX(Math.PI / 2).translate(0, -0.72, 0.78), '#1b1b1b', '#3a3a3a', soft);
-    detector.add(shaft, boxG, coil);
+    detector.position.set(b.shoulder * 0.9, 0.84, 0.14);
+    const P = (x, y, z) => new THREE.Vector3(x, y, z);
+    const rod = (a, c, r) => {
+      const d = new THREE.Vector3().subVectors(c, a);
+      const g = new THREE.CylinderGeometry(r, r, d.length(), 6);
+      g.applyQuaternion(new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), d.clone().normalize()));
+      g.translate((a.x + c.x) / 2, (a.y + c.y) / 2, (a.z + c.z) / 2);
+      return g;
+    };
+    const cuff = P(0, 0.1, -0.16);   // rests against the forearm
+    const grip = P(0, 0, 0);          // in the hand
+    const coilC = P(0, -0.8, 0.72);   // centre of the search coil, a few cm off the ground
+    const yokeTop = P(0, -0.74, 0.66);
+    const along = (t) => new THREE.Vector3().lerpVectors(cuff, yokeTop, t);
+    detector.add(
+      part(rod(cuff, yokeTop, 0.013), '#2a2a2a', '#5a5a5a', soft),                                // the shaft, end to end
+      part(rod(P(0, 0.05, -0.08), P(0, -0.05, 0.08), 0.022), '#141414', '#2a2a2a', soft),         // foam grip
+      part(new THREE.BoxGeometry(0.09, 0.03, 0.11).translate(cuff.x, cuff.y + 0.02, cuff.z), '#1b1b1b', '#3a3a3a', soft), // arm cuff
+      part(new THREE.BoxGeometry(0.08, 0.06, 0.12).translate(along(0.22).x, along(0.22).y + 0.035, along(0.22).z), '#1b1b1b', '#3a3a3a', soft), // control box on the shaft
+      part(new THREE.BoxGeometry(0.03, 0.08, 0.04).translate(yokeTop.x, (yokeTop.y + coilC.y) / 2 + 0.01, yokeTop.z + 0.02), '#2a2a2a', '#5a5a5a', soft), // yoke down to the coil
+      part(new THREE.TorusGeometry(0.13, 0.02, 4, 14).rotateX(Math.PI / 2).translate(coilC.x, coilC.y, coilC.z), '#1b1b1b', '#3a3a3a', soft),  // the coil ring
+      part(new THREE.CylinderGeometry(0.115, 0.115, 0.012, 14).translate(coilC.x, coilC.y, coilC.z), '#2a2a2a', '#4a4a4a', soft),              // coil cover plate
+      part(rod(along(0.25), P(0, coilC.y + 0.03, coilC.z - 0.1), 0.004), '#111111', '#222222', soft),  // the cable down the shaft
+    );
     body.add(detector);
   } else if (volunteer) {
     // a long-handled litter picker, held pointing down at the mud
