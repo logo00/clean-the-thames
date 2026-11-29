@@ -88,18 +88,6 @@ export function buildPutney(scene) {
   const flagMesh = mergeTo(flags, cloth);
   if (flagMesh) flagMesh.castShadow = false;
 
-  // ---- a couple of sculling boats left on the gravel by the slipways, and launching trestles
-  const shore = [];
-  for (const j of RIVER.jumps.filter((x) => x.side === 'south' && x.s < sBridge + 100)) {
-    for (let k = 0; k < 2; k++) {
-      const s = j.s + 6 + k * 3, w = 5 + r() * 4;
-      toWorld(s, side * (bankAt(s, side) - w), xz);
-      const g = hull(8.2, 0.32, CLUBS[Math.floor(r() * CLUBS.length)][0]);
-      g.rotateY(headingAt(s) + (r() - 0.5) * 0.4).translate(xz[0], groundHeight(s, w, side) + 0.12, xz[1]);
-      shore.push(g);
-    }
-  }
-  mergeTo(shore, soft);
 
   // ---- the University Boat Race start: a stone post on the Embankment marked U.B.R.
   {

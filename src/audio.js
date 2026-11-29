@@ -56,7 +56,10 @@ export function createAudio() {
   }
 
   function start() {
-    if (ctx) return;
+    // iOS Safari: only certain gestures can start audio, a suspended context must be resumed from
+    // one, and Web Audio is silenced by the ring/silent switch unless the page plays as media.
+    if (ctx) { if (ctx.state !== 'running') ctx.resume().catch(() => {}); return; }
+    try { if (navigator.audioSession) navigator.audioSession.type = 'playback'; } catch { /* older iOS */ }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     ctx = new AC();
@@ -149,7 +152,30 @@ export function createAudio() {
     }
   }
   // browsers only allow sound after the player interacts
-  for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, start, { once: false, passive: true });
+  for (const ev of ['pointerdown', 'pointerup', 'keydown', 'touchstart', 'touchend', 'click']) window.addEventListener(ev, unlock, { once: false, passive: true });
+  // coming back to the tab (or the phone waking up) suspends the context on iOS: pick it up again
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && ctx && ctx.state !== 'running') ctx.resume().catch(() => {}); });
+  let unlocked = false;
+  function unlock() {
+    start();
+    if (!ctx || unlocked) return;
+    if (ctx.state === 'running') {
+      unlocked = true;
+      // a silent blip through an <audio> element switches iOS into "media playback" mode, so the
+      // game is still heard when the phone's silent switch is on (for versions without audioSession)
+      try {
+        const a = new Audio('data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=');
+        a.setAttribute('playsinline', '');
+        a.play().catch(() => {});
+      } catch { /* ignore */ }
+      // and play an empty buffer through Web Audio itself, the classic unlock
+      const b = ctx.createBuffer(1, 1, 22050);
+      const src = ctx.createBufferSource();
+      src.buffer = b;
+      src.connect(ctx.destination);
+      src.start(0);
+    }
+  }
 
   const now = () => ctx.currentTime;
 

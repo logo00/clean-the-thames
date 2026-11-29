@@ -29,7 +29,7 @@
         <span id="tide-text"></span>
       </div>
       <div class="hud-sub">
-        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · 1–4: views · I: cabinet · M: map<span class="permit-hint"> · X: scrape</span><span class="permit2-hint"> · G: dig</span> · H: whistle · J: hum</span>
+        <span class="keys-hint">Click trash to pick it up · Space: nearest · Right-drag: look · 1–4: views · I: cabinet · M: map<span class="permit-hint"> · X: scrape · G: dig</span> · H: whistle · J: hum</span>
         <span class="touch-hint">Stick to walk · tap trash or press Pick up · drag to look</span>
       </div>
     </div>
@@ -60,7 +60,7 @@
           <li><b>Walk the foreshore</b> <span class="keys-hint">with WASD or the arrow keys (Shift to run). Right-drag to look around, scroll to zoom, keys 1–4 for preset views.</span><span class="touch-hint">with the stick. Drag anywhere else to look around, pinch to zoom, View to switch views.</span></li>
           <li><b>Pick up litter</b> <span class="keys-hint">by clicking it, or press Space for the nearest.</span><span class="touch-hint">by tapping it, or press Pick up.</span> Small bits only show up when you're within a few metres.</li>
           <li><b>Empty your bag</b> at a green BAG DROP bin: there's one at the foot of every river stairs and slipway, and more along the wall in between. It holds 200: wrappers take 1, plastic bits and cans 2, bottles 8.</li>
-          <li><b>Only litter, until you have a permit.</b> Anyone can pick up litter, but taking anything else home needs a Port of London Authority permit. Clear two bags of litter and yours will arrive.</li>
+          <li><b>Only litter, until you have a permit.</b> Anyone can pick up litter, but taking anything else home needs a Port of London Authority permit. Clear two bags of litter and your Standard Foreshore Permit arrives: then you can pick up finds, scrape and dig.</li>
           <li><b>Watch for a glint.</b> The more you clear, the likelier something old turns up: Georgian, Elizabethan, Medieval, even Roman.</li>
           <li><b>Mind the tide.</b> Low water uncovers the best ground. When it turns, head for stairs, a slipway or a ladder and climb out (C) to wait for it to drop. Get cut off and the RNLI will rescue you, but you’ll lose all your reputation.</li>
           <li><b>Map</b> <span class="keys-hint">(M)</span> to travel between access points, <b>Finds cabinet</b> <span class="keys-hint">(I)</span> to see your collection.</li>
@@ -94,6 +94,7 @@
     <button id="btn-climb" class="ui-btn hidden" type="button">Climb out <span class="key">C</span></button>
     <div id="fade"></div>
     <div id="dig-buttons">
+      <button id="btn-run" class="ui-btn" type="button" aria-pressed="false">Run</button>
       <button id="btn-whistle" class="ui-btn" type="button" title="Whistle a tune (H)">♪ Whistle <span class="key">H</span></button>
       <button id="btn-hum" class="ui-btn" type="button" title="Hum a tune (J)">♪ Hum <span class="key">J</span></button>
       <button id="btn-scrape" class="ui-btn" type="button" title="Scrape the surface (X)">Scrape <span class="key">X</span></button>

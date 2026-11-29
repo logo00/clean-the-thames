@@ -348,9 +348,13 @@ document.getElementById('title-start').addEventListener('click', () => {
 // foreshore permit from the Port of London Authority. New players apply when they first arrive, and
 // the permit comes through once they've shown willing by clearing two bags of litter.
 const BAGS_FOR_PERMIT = 2;
-const hasSearchPermit = () => !!progress.searchPermit;
-// players from before the rule who have already emptied two bags simply have one
-if (!progress.searchPermit && (progress.stats?.bags || 0) >= BAGS_FOR_PERMIT) progress.searchPermit = Date.now();
+const hasSearchPermit = () => (progress.permit || 0) >= 1;
+// players from before the rule who have already emptied two bags simply have one; a Standard Permit
+// that reputation alone handed out early (an old rule) is taken back until the two bags are done
+if ((progress.stats?.bags || 0) >= BAGS_FOR_PERMIT) progress.permit = Math.max(progress.permit || 0, 1);
+else progress.permit = 0;
+progress.permit = Math.min(progress.permit || 0, 1); // one permit: the Standard Foreshore Permit
+progress.searchPermit = hasSearchPermit() ? (progress.searchPermit || Date.now()) : null;
 function explainRules() {
   if (progress.permitApplied || hasSearchPermit()) return;
   progress.permitApplied = Date.now();
@@ -365,12 +369,14 @@ function explainRules() {
 }
 function grantSearchPermit() {
   progress.searchPermit = Date.now();
+  progress.permit = Math.max(progress.permit || 0, 1);
+  updateRepLine();
   saveProgress(progress);
   audio.find('elizabethan');
   ui.showInfo({
-    tag: 'Permit granted', color: '#d8b45a', title: 'Your foreshore permit has arrived',
-    sub: 'Port of London Authority · search on the surface',
-    text: 'Thank you for clearing the litter. You may now pick up finds lying on the surface of the foreshore and take them home for your cabinet, as long as you record anything significant with the Finds Liaison Officer. Keep clearing litter to earn the right to scrape, and later to dig.',
+    tag: 'Permit granted', color: '#d8b45a', title: 'Your Standard Permit has arrived',
+    sub: 'Port of London Authority foreshore permit',
+    text: 'Thank you for clearing the litter. Your Standard Foreshore Permit covers all searching: you may pick up finds and take them home for your cabinet, scrape the surface (press X, or Scrape) and dig (press G, or Dig), backfilling every hole. Report anything significant to the Finds Liaison Officer for the Portable Antiquities Scheme. Not on the City of London’s north bank, where it’s eyes only, and not right beside the bridges. The PLA also issues a handful of Creative Permits, for collecting finds of no value to use in artwork, but that’s a story for another day.',
     button: 'Thank you',
   });
 }
@@ -513,17 +519,16 @@ function trackGoals(dt) {
 const repLine = document.getElementById('rep-line');
 function updateRepLine() {
   const p = progress.permit || 0;
-  const next = PERMITS[p + 1];
-  repLine.textContent = next
-    ? `${PERMITS[p].name} · reputation ${progress.rep || 0} / ${next.rep}`
-    : `${PERMITS[p].name} · reputation ${progress.rep || 0}`;
+  const bagsLeft = Math.max(0, BAGS_FOR_PERMIT - (progress.stats?.bags || 0));
+  repLine.textContent = p === 0
+    ? `No permit yet · ${bagsLeft} bag${bagsLeft === 1 ? '' : 's'} of litter to go · reputation ${progress.rep || 0}`
+    : `Standard Permit · reputation ${progress.rep || 0}`;
   document.body.classList.toggle('permit-1', p >= 1);
-  document.body.classList.toggle('permit-2', p >= 2);
 }
 function addRep(n) {
   if (!n) return;
   progress.rep = (progress.rep || 0) + n;
-  const p = permitFor(progress.rep);
+  const p = permitFor(progress.rep, progress.permit || 0);
   if (p > (progress.permit || 0)) {
     progress.permit = p;
     const P = PERMITS[p];
@@ -531,7 +536,7 @@ function addRep(n) {
       tag: 'Permit granted', color: '#d8b45a', title: P.name,
       sub: 'A foreshore permit, as issued by the Port of London Authority',
       text: `Your litter-picking and careful recording have earned you a ${P.name}. You may now ${P.can.charAt(0).toLowerCase()}${P.can.slice(1)} `
-        + (p === 1 ? 'Press X, or the Scrape button, while standing on the foreshore. ' : 'Press G, or the Dig button, to dig. ')
+        + 'Press G, or the Dig button, to dig. '
         + 'Not on the City of London’s north bank, where it’s eyes only, and not right beside the bridges.',
       button: 'Thank you',
     });
@@ -646,8 +651,8 @@ function noDigReason(f) {
 
 function startWork(depth) {
   if (modalOpen() || state.pick || state.work) return;
-  if ((progress.permit || 0) < depth) {
-    ui.toast(depth === 1 ? 'Scraping needs a Standard Permit: keep clearing litter and reporting finds.' : 'Digging needs a Mudlark Permit.', 'warn');
+  if ((progress.permit || 0) < 1) {
+    ui.toast(depth === 1 ? `Scraping needs a Standard Permit: clear ${BAGS_FOR_PERMIT} bags of litter first.` : `Digging needs a Standard Permit: clear ${BAGS_FOR_PERMIT} bags of litter first.`, 'warn');
     return;
   }
   const f = footing(state.x, state.z);
@@ -749,6 +754,13 @@ window.addEventListener('keydown', (e) => {
   if (e.code === 'KeyJ') playTune('hum');
 });
 const humBtn = document.getElementById('btn-hum');
+// Run: a toggle on touch screens (keyboards use Shift)
+const runBtn = document.getElementById('btn-run');
+runBtn.addEventListener('click', () => {
+  controls.runToggle = !controls.runToggle;
+  runBtn.classList.toggle('on', controls.runToggle);
+  runBtn.setAttribute('aria-pressed', String(controls.runToggle));
+});
 whistleBtn.addEventListener('click', () => playTune('whistle'));
 humBtn.addEventListener('click', () => playTune('hum'));
 document.getElementById('btn-scrape').addEventListener('click', () => startWork(1));
@@ -762,6 +774,7 @@ function emptyBagIfAtBin(time) {
   progress.emptied += n;
   addRep(3);
   stats.bags += 1;
+  updateRepLine();
   if (!hasSearchPermit() && stats.bags >= BAGS_FOR_PERMIT) setTimeout(grantSearchPermit, 900);
   else if (!hasSearchPermit()) ui.toast(`${BAGS_FOR_PERMIT - stats.bags} more bag${BAGS_FOR_PERMIT - stats.bags === 1 ? '' : 's'} of litter and your permit will come through.`);
   goalEvent({ type: 'bag' });

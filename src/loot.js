@@ -60,14 +60,16 @@ export function regionBias(s, side, landmarks) {
 // a Standard Permit allows searching and scraping the surface, and an experienced mudlark's permit
 // allows digging deeper. Here, reputation earned by cleaning and reporting finds unlocks them.
 export const PERMITS = [
-  { name: 'Clean-up volunteer', rep: 0, can: 'Pick up litter and keep an eye out for anything glinting.' },
-  { name: 'Standard Permit', rep: 60, can: 'Search the foreshore and scrape the surface, up to a few centimetres.' },
-  { name: 'Mudlark Permit', rep: 300, can: 'Dig deeper into the foreshore, where older finds lie. Backfill every hole.' },
+  // The Port of London Authority issues two foreshore permits. The Standard Permit comes through once
+  // you've cleared two bags of litter, and covers all searching: picking up, scraping and digging.
+  // (The PLA also issues a few Creative Permits, for collecting finds of no value to use in artwork;
+  // they're mentioned in the game but aren't part of it.)
+  { name: 'No permit yet', rep: 0, can: 'Pick up litter. Anything else stays where it lies.' },
+  { name: 'Standard Permit', rep: null, can: 'Search the foreshore: pick up finds, scrape and dig. Backfill every hole.' },
 ];
-export function permitFor(rep) {
-  let p = 0;
-  PERMITS.forEach((x, i) => { if (rep >= x.rep) p = i; });
-  return p;
+/** Reputation doesn't earn permits: the Standard Permit comes from clearing litter. */
+export function permitFor(rep, held = 0) {
+  return Math.min(held, 1);
 }
 
 /** Finds over 300 years old are reported to the Finds Liaison Officer. */

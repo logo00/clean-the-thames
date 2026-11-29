@@ -641,6 +641,26 @@ const TRASH_DEFS = [
     ])),
   },
   {
+    id: 'facemask', name: 'Disposable face mask', cls: 'paper', weight: 1.4, mat: 'cloth',
+    note: 'made of plastic fibres, so it won’t rot away',
+    variants: [['#5a8ab8', '#a8cce8'], ['#d8d8d4', '#ffffff'], ['#2a2a2e', '#4a4a50']],
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.16, 0.006, 0.09, 3, 1, 3), a, b),                                   // pleated panel
+      ...[-1, 1].map((sx) => part(new THREE.TorusGeometry(0.03, 0.002, 3, 10).rotateX(Math.PI / 2).scale(1, 1, 0.6).translate(sx * 0.105, 0.002, 0), '#e8e8e4', '#ffffff')), // ear loops
+      part(new THREE.BoxGeometry(0.15, 0.007, 0.006).translate(0, 0.002, -0.042), '#c9cccf', '#f2f2f2'), // nose wire
+    ]), 0.006, s),
+  },
+  {
+    id: 'glove', name: 'Disposable glove', cls: 'paper', weight: 1.1, mat: 'glossy',
+    variants: [['#3a6ab8', '#7aa8e8'], ['#d8d0b8', '#f2ead8'], ['#1a1a1e', '#3a3a40']], // nitrile blue, latex, black
+    build: ([a, b], s) => jitter(merge([
+      part(new THREE.BoxGeometry(0.09, 0.012, 0.085), a, b),                                            // the palm
+      part(new THREE.BoxGeometry(0.06, 0.01, 0.08).translate(0, 0, -0.08), a, b),                       // the cuff
+      ...[-0.033, -0.011, 0.011, 0.033].map((x, i) => part(new THREE.BoxGeometry(0.018, 0.01, 0.07 - (i === 0 || i === 3 ? 0.012 : 0)).translate(x, 0, 0.075), a, b)), // fingers
+      part(new THREE.BoxGeometry(0.018, 0.01, 0.05).rotateY(0.7).translate(0.06, 0, 0.02), a, b),       // thumb
+    ]), 0.004, s),
+  },
+  {
     id: 'toy', name: 'Small plastic toy', cls: 'object', weight: 0.6, mat: 'plastic',
     variants: [['#3a8a3a', '#7ac05a'], ['#c8601a', '#f0a04a'], ['#6a3a9a', '#a07ad0']],
     build: ([a, b]) => merge([

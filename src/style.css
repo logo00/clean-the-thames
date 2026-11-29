@@ -366,7 +366,7 @@ body.touch #dig-buttons .key { display: none; }
 #btn-whistle, #btn-hum { min-width: 0 !important; }
 #btn-whistle.on, #btn-hum.on { background: rgba(47, 112, 70, 0.85); }
 #btn-dig { display: none; }
-body.permit-2 #btn-dig { display: block; }
+body.permit-1 #btn-dig { display: block; }
 body:not(.touch) #dig-buttons { bottom: 20px; flex-direction: row; }
 .permit-hint, .permit2-hint { display: none; }
 body.permit-1 .permit-hint { display: inline; }
@@ -450,3 +450,8 @@ body.touch #btn-climb .key { display: none; }
 #fade.on { opacity: 1; }
 .tide-row.danger #tide-text { color: #ff8a6a; font-weight: 600; }
 .tide-row.danger .tide-bar { box-shadow: 0 0 0 1px #ff6a4a; }
+
+/* ---------- Run toggle (touch screens only) ---------- */
+#btn-run { display: none; }
+body.touch #btn-run { display: block; }
+#btn-run.on { background: rgba(200, 110, 30, 0.9); border-color: #f0a050; }

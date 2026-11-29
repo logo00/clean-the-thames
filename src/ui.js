@@ -384,7 +384,7 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
     els.cabDetail.textContent = 'Tap anything you’ve found to learn more about it. The more litter you clear, the rarer the finds become.';
     // permit and reputation at the top
     const p = progress.permit || 0;
-    const next = PERMITS[p + 1];
+    const next = p >= 1 ? PERMITS[p + 1] : null;
     const head = document.createElement('div');
     head.className = 'cab-permit';
     const reported = Object.values(progress.found).reduce((t, r) => t + (r.reported || 0), 0);

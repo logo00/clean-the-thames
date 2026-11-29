@@ -61,6 +61,8 @@ export function createControls({ stick, knob }) {
       if (stickPointer !== null) { x = stickVec.x; y = stickVec.y; }
       return { x, y };
     },
-    get running() { return any(KEYS.run); },
+    // Shift on a keyboard, or the Run button (a toggle) on touch screens
+    runToggle: false,
+    get running() { return any(KEYS.run) || this.runToggle; },
   };
 }

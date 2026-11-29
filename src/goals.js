@@ -35,7 +35,7 @@ export const ACHIEVEMENTS = [
   { id: 'nature', name: 'Nature notes', text: 'Spot every natural curiosity: shells, weed, feathers and driftwood.', test: (p) => CURIOS.filter((c) => !c.built).every((c) => p.spotted?.[c.id]) },
   { id: 'rubble', name: 'Reading the rubble', text: 'Spot every kind of brick, bone and ironwork the river turns up.', test: (p) => CURIOS.filter((c) => c.built).every((c) => p.spotted?.[c.id]) },
   { id: 'permit1', name: 'Licensed to scrape', text: 'Earn a Standard Permit.', test: (p) => (p.permit || 0) >= 1 },
-  { id: 'permit2', name: 'Mudlark', text: 'Earn a Mudlark Permit.', test: (p) => (p.permit || 0) >= 2 },
+  { id: 'rep300', name: 'Well known on the foreshore', text: 'Reach 300 reputation.', test: (p) => (p.rep || 0) >= 300 },
   { id: 'stairs10', name: 'Stair counter', text: 'Visit 10 different ways down to the foreshore.', test: (p, st) => Object.keys(st.visited).length >= 10 },
   { id: 'stairsAll', name: 'Every way down', text: 'Visit every access point from Putney to Tower Bridge.', test: (p, st) => Object.keys(st.visited).length >= RIVER.jumps.length },
   { id: 'bridges', name: 'Under every bridge', text: 'Walk the foreshore past all 20 bridges.', test: (p, st) => Object.keys(st.bridges).length >= RIVER.bridges.length },
