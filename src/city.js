@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { surfaceMaterial } from './geometry.js';
 import { makeWindowTexture, makeLitWindowTexture, makeGlassFacadeTexture, makeGrainTexture, makeWoodTexture } from './textures.js';
 import { onNightLevel } from './lamps.js';
+import { RIVERSIDE_REPLACED } from './riverside.js';
 import { mulberry32 } from './noise.js';
 import { WALL_TOP } from './terrain.js';
 import { toRiver, bankAt } from './river.js';
@@ -83,7 +84,21 @@ function worthDrawing(b) {
 
 // places where a hand-built landmark replaces OpenStreetMap's footprints: [lat, lon, radius m]
 const KX = 111320 * Math.cos((51.49 * Math.PI) / 180), KZ = 110574;
-const REPLACED = [[51.48718, -0.12422, 62]].map(([lat, lon, r]) => [(lon + 0.15) * KX, -(lat - 51.49) * KZ, r]); // MI6
+const REPLACED = [
+  [51.48718, -0.12422, 62],  // MI6
+  [51.5138, -0.0984, 90],    // St Paul's Cathedral
+  [51.5076, -0.0994, 100],   // Tate Modern (boiler house, chimney and Switch House)
+  [51.5080, -0.1080, 55],    // Oxo Tower
+  [51.50073, -0.12465, 45],  // Parliament: Elizabeth Tower and the north end
+  [51.4995, -0.1248, 85],    // Parliament: the middle of the river front
+  [51.4983, -0.1253, 50],    // Parliament: Victoria Tower and the south end
+  [51.4818, -0.1446, 95],    // Battersea Power Station
+  [51.5110, -0.1172, 70],    // Somerset House: centre
+  [51.5110, -0.1155, 55],    // Somerset House: east wing
+  [51.5110, -0.1189, 55],    // Somerset House: west wing
+  [51.5145, -0.0803, 40],    // the Gherkin
+  ...RIVERSIDE_REPLACED,     // the riverside buildings in riverside.js
+].map(([lat, lon, r]) => [(lon + 0.15) * KX, -(lat - 51.49) * KZ, r]);
 
 function addBuilding(b, batches, rand) {
   const n = b.p.length / 2;

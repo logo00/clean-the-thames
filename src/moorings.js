@@ -8,6 +8,7 @@ import { RIVER, toWorld, toRiver, bankAt, headingAt } from './river.js';
 import { groundHeight, WALL_TOP } from './terrain.js';
 import { mulberry32 } from './noise.js';
 import { glowPoints } from './lamps.js';
+import { hmsBelfast } from './landmarks2.js';
 
 const bridgeS = (name) => RIVER.bridges.find((b) => b.name === name)?.s ?? 0;
 const jumpS = (name) => RIVER.jumps.find((j) => j.name === name)?.s ?? 0;
@@ -52,7 +53,13 @@ const PIERS = [
     SITES.push({ kind: 'pier', name, s: r.s, side: side ?? (r.d >= 0 ? 1 : -1) });
   }
 }
-export const PIER_SITES = SITES.filter((x) => x.kind === 'pier');
+// HMS Belfast, between London Bridge and Tower Bridge: parallel to the south bank, bow upstream (west)
+{
+  const KX = 111320 * Math.cos((51.49 * Math.PI) / 180), KZ = 110574;
+  const r = toRiver((-0.0813 + 0.15) * KX, -(51.5066 - 51.49) * KZ, {});
+  if (r.s > 30 && r.s < RIVER.length - 30) SITES.push({ kind: 'ship', name: 'HMS Belfast', s: r.s, side: -1, w: 52, range: 900 });
+}
+export const PIER_SITES =SITES.filter((x) => x.kind === 'pier');
 /** True where a river-bus pier and its gangway take up the foot of the wall. */
 export function pierAt(s, side) {
   return PIER_SITES.some((x) => x.side === side && Math.abs(x.s - s) < 30);
@@ -190,6 +197,10 @@ export function createMoorings(scene, { level }) {
         piles.push(c.toNonIndexed());
       }
       group.add(mesh(piles, mats().paint));
+    } else if (site.kind === 'ship') {
+      // a warship: floats with a 2 m draft, sits on the mud at low tide, and is solid to walk into
+      const b = hmsBelfast();
+      boats.push({ ...b, s: site.s, w: site.w, side: site.side, draft: 2 });
     } else if (site.kind === 'barges') {
       // a tier: barges tied side by side across the stream, in pairs along it
       for (let k = 0; k < site.n; k++) {
@@ -249,7 +260,7 @@ export function createMoorings(scene, { level }) {
     update(playerS, time) {
       SITES.forEach((site, i) => {
         const mid = site.s ?? (site.s0 + site.s1) / 2;
-        const near = Math.abs(mid - playerS) < 650 + (site.s1 ? (site.s1 - site.s0) / 2 : 0);
+        const near = Math.abs(mid - playerS) < (site.range ?? 650) + (site.s1 ? (site.s1 - site.s0) / 2 : 0);
         if (near && !live.has(i)) build(i);
         else if (!near && live.has(i)) drop(i);
       });

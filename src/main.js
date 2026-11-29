@@ -29,6 +29,7 @@ import { createDaylight } from './daylight.js';
 import { createEvents } from './events.js';
 import { createEndFog } from './endfog.js';
 import { buildPutney } from './putney.js';
+import { buildRiverside } from './riverside.js';
 import { setNightLevel } from './lamps.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
@@ -128,6 +129,7 @@ function wakeLevel(time) {
 }
 const landmarks = buildLandmarks(scene);
 buildPutney(scene);
+buildRiverside(scene);
 const look = { ...DEFAULT_LOOK, ...(progress.look || {}) };
 const player = buildPlayer(scene, look);
 const controls = createControls({

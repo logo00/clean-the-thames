@@ -7,6 +7,7 @@ import { makeSoftTexture, makeGlassFacadeTexture } from './textures.js';
 import { RIVER, toRiver, frameAt, bankAt, toWorld } from './river.js';
 import { WALL_TOP } from './terrain.js';
 import { glowPoints, onNightLevel } from './lamps.js';
+import { addMoreLandmarks } from './landmarks2.js';
 
 const ORIGIN = { lat: 51.49, lon: -0.15 };
 const KX = 111320 * Math.cos((ORIGIN.lat * Math.PI) / 180);
@@ -215,6 +216,9 @@ export function buildLandmarks(scene) {
   const clocks = clockFaces(Math.atan2(bf.tx, bf.tz));
   clocks.position.set(bx, WALL_TOP + 55, bz);
   scene.add(clocks);
+
+  // St Paul's, Tate Modern, Oxo Tower, Parliament + Elizabeth Tower, Battersea, Somerset House, the Gherkin
+  addMoreLandmarks(scene);
 
   return { eye, s };
 }
