@@ -6,6 +6,7 @@ import { ACHIEVEMENTS } from './goals.js';
 import { RIVER } from './river.js';
 import { TRASH_BY_ID, FIND_BY_ID } from './items.js';
 import { SETS, idCard } from './sets.js';
+import { BIRDS } from './birds.js';
 
 const $ = (id) => document.getElementById(id);
 
@@ -44,6 +45,7 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
   }
 
   const CURIO_TIER = { label: 'Spotted · left where it lies', color: '#8fd0ff' };
+  const BIRD_TIER = { label: 'Birdwatching', color: '#c8a0ff' };
   const fmtDate = (t) => new Date(t).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' });
 
   /**
@@ -76,13 +78,13 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
     }
     els.cardImg.style.display = '';
     const { kind, def, mode } = card;
-    const rec = kind === 'find' ? progress?.found[def.id] : progress?.spotted?.[def.id];
-    const tier = kind === 'find' ? TIERS[def.tier] : CURIO_TIER;
+    const rec = kind === 'find' ? progress?.found[def.id] : kind === 'bird' ? progress?.birds?.[def.id] : progress?.spotted?.[def.id];
+    const tier = kind === 'find' ? TIERS[def.tier] : kind === 'bird' ? BIRD_TIER : CURIO_TIER;
     els.cardTier.textContent = kind === 'find' && def.complete ? `${tier.label} · complete!` : tier.label;
     els.cardTier.style.background = tier.color;
     els.cardImg.src = findThumbnail(def);
     els.cardName.textContent = def.name;
-    const seen = rec ? `${kind === 'find' ? 'found' : 'spotted'} ${rec.count === 1 ? 'once' : `${rec.count} times`}, first on ${fmtDate(rec.first)}` : '';
+    const seen = rec ? `${kind === 'find' ? 'found' : kind === 'bird' ? 'seen' : 'spotted'} ${rec.count === 1 ? 'once' : `${rec.count} times`}, first on ${fmtDate(rec.first)}` : '';
     if (kind === 'find') {
       const cond = mode === 'view' ? (rec?.best != null ? `best: ${CONDITIONS[rec.best]}` : '') : (card.condition != null ? `condition: ${CONDITIONS[card.condition]}` : '');
       els.cardEra.textContent = [def.era, cond, mode === 'view' ? seen : ''].filter(Boolean).join(' · ');
@@ -103,6 +105,10 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
       els.cardClose.textContent = mode === 'view' ? 'Close'
         : card.mustReport ? 'Report it to the Finds Liaison Officer'
         : mode === 'new' ? 'Add to cabinet' : 'Another one! Close';
+    } else if (kind === 'bird') {
+      els.cardEra.textContent = [def.latin, mode === 'view' ? seen : (mode === 'new' ? 'a new bird for your list!' : '')].filter(Boolean).join(' · ');
+      els.cardText.textContent = def.text;
+      els.cardClose.textContent = mode === 'view' ? 'Close' : 'Lovely';
     } else {
       els.cardEra.textContent = mode === 'view' && seen ? seen : 'A curiosity, not for the bag';
       els.cardText.textContent = `${def.text} ${def.why}`;
@@ -138,6 +144,7 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
     queueCard({ kind: 'find', def: find, mode: isNew ? 'new' : 'again', condition: opts.condition, mustReport: MUST_REPORT.has(find.tier), onReport: opts.onReport });
   }
   function showCurio(curio, isNew) { queueCard({ kind: 'curio', def: curio, mode: isNew ? 'new' : 'again' }); }
+  function showBird(bird, isNew) { queueCard({ kind: 'bird', def: bird, mode: isNew ? 'new' : 'again' }); }
   function showInfo(info) { queueCard({ kind: 'info', ...info }); }
   els.cardClose.addEventListener('click', () => {
     const card = cardQueue.shift();
@@ -373,6 +380,7 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
       cabSection(tier.label, tier.color, FINDS.filter((f) => f.tier === tierId), (f) => progress.found[f.id], 'find');
     }
     cabSection('Spotted on the foreshore', CURIO_TIER.color, CURIOS, (c) => progress.spotted?.[c.id], 'curio');
+    cabSection('Birds seen on the river', BIRD_TIER.color, BIRDS, (b) => progress.birds?.[b.id], 'bird');
     els.cabDetail.textContent = 'Tap anything you’ve found to learn more about it. The more litter you clear, the rarer the finds become.';
     // permit and reputation at the top
     const p = progress.permit || 0;
@@ -408,6 +416,7 @@ export function createUI({ onModalChange, onWash, onChange } = {}) {
     setStats,
     showFind,
     showCurio,
+    showBird,
     showInfo,
     get modalOpen() { return anyOpen(); },
     setPickupEnabled(on) { els.pickup.disabled = !on; },

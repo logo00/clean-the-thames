@@ -22,6 +22,7 @@ import { createMoorings } from './moorings.js';
 import { createTraffic } from './traffic.js';
 import { createSunbathers } from './sunbathers.js';
 import { newlyCompletedSets } from './sets.js';
+import { BIRD_BY_ID } from './birds.js';
 import { blankStats, placeName, ACHIEVEMENTS, today, makeDaily, dailyEvent } from './goals.js';
 import { createAudio } from './audio.js';
 import { createFx, createFpsMeter } from './fx.js';
@@ -256,7 +257,15 @@ document.getElementById('hud-toggle').addEventListener('click', (e) => {
 });
 if (window.matchMedia('(max-height: 500px)').matches) document.getElementById('hud').classList.add('collapsed');
 showTitle();
-const targeting = createTargeting({ camera, canvas, field: trash, isTouch, onPick: requestPickup });
+// what can be aimed at: litter, finds and curiosities, plus the birds around you (for birdwatching)
+const aimField = {
+  get items() {
+    const birds = wildlife.birds.map((c) => ({ kind: 'bird', species: c.species, mesh: c.root, get x() { return c.root.position.x; }, get z() { return c.root.position.z; } }));
+    return birds.length ? trash.items.concat(birds) : trash.items;
+  },
+  nearest: (...a) => trash.nearest(...a),
+};
+const targeting = createTargeting({ camera, canvas, field: aimField, isTouch, onPick: (it) => (it.kind === 'bird' ? watchBird(it) : requestPickup(it)) });
 scene.add(targeting.ring);
 
 const state = {
@@ -470,6 +479,21 @@ function inspect(item) {
   goalEvent({ type: 'curio', id: c.id });
   saveProgress(progress);
   ui.showCurio(c, rec.count === 1);
+}
+
+/** Birdwatching: look at a bird through your binoculars for its card, and tick it off your list. */
+function watchBird(item) {
+  if (modalOpen()) return;
+  const def = BIRD_BY_ID[item.species];
+  if (!def) return;
+  if (Math.hypot(item.x - state.x, item.z - state.z) > 60) { ui.toast('Too far away to make out properly.'); return; }
+  progress.birds = progress.birds || {};
+  const rec = progress.birds[def.id] || { count: 0, first: Date.now() };
+  rec.count += 1;
+  progress.birds[def.id] = rec;
+  if (rec.count === 1) addRep(2);
+  saveProgress(progress);
+  ui.showBird(def, rec.count === 1);
 }
 
 // ---------------------------------------------------------------- scraping and digging
@@ -895,6 +919,10 @@ function updateTargetLabel() {
     tLabel.className = 'curio';
     tName.textContent = t.curio.name;
     tKind.textContent = 'leave it be · look closer';
+  } else if (t.kind === 'bird') {
+    tLabel.className = 'curio';
+    tName.textContent = BIRD_BY_ID[t.species]?.name || 'A bird';
+    tKind.textContent = 'click to watch it';
   } else {
     const room = BAG_CAPACITY - bagFill(progress, volumeOf);
     const fits = t.type.volume <= room;
@@ -941,7 +969,7 @@ function updateTideGauge() {
     location.reload();
   });
 }
-ui.onPickupButton(() => { if (targeting.target) requestPickup(targeting.target); });
+ui.onPickupButton(() => { const t = targeting.target; if (t) (t.kind === 'bird' ? watchBird(t) : requestPickup(t)); });
 
 // first load: build the river around the start point before showing it
 requestAnimationFrame(() => {

@@ -1011,6 +1011,61 @@ export const CURIOS = [
       part(new THREE.BoxGeometry(0.16, 0.002, 0.03).translate(0.015, 0.003, 0.012), '#e8e6e0', '#ffffff'),
       part(new THREE.BoxGeometry(0.14, 0.002, 0.012).translate(0.02, 0.003, -0.008), '#e8e6e0', '#ffffff'),
     ]) },
+  // ---- shells of molluscs living in the tidal Thames today, native and invasive, and a scallop
+  { id: 'swan-mussel', name: 'Swan mussel shell', weight: 0.7, low: 0.7, mat: 'glossy',
+    why: 'Leave it: native freshwater mussels are in decline, and their empty shells are part of the river’s record.',
+    text: 'Britain’s biggest freshwater mussel, up to 20 cm long, with a thin greenish-brown shell. Native to the Thames, it filters the water as it feeds and needs fish to carry its larvae, which hitch a ride on their gills.',
+    build: () => jitter(merge([-1, 1].map((sd) => part(new THREE.IcosahedronGeometry(0.05, 1).scale(1.7, 0.22, 0.95).translate(0, 0.006, sd * 0.003).rotateX(sd * 0.25), '#3a4a2a', '#8a8a4a', 0.06))), 0.003, 81) },
+  { id: 'duck-mussel', name: 'Duck mussel shell', weight: 0.7, low: 0.7, mat: 'glossy',
+    why: 'Leave it: native mussels are worth leaving where the river put them.',
+    text: 'A native freshwater mussel, like a smaller, chunkier swan mussel, olive to brown with growth rings you can count like a tree’s. It lives half-buried in the riverbed upstream, and the tide brings the empty shells down.',
+    build: () => jitter(part(new THREE.IcosahedronGeometry(0.035, 1).scale(1.5, 0.35, 1), '#3a3a22', '#7a7040', 0.05), 0.003, 83) },
+  { id: 'painters-mussel', name: 'Painter’s mussel shell', weight: 0.5, low: 0.6, mat: 'glossy',
+    why: 'Leave it: it’s a native, and getting scarcer.',
+    text: 'A long, narrow native river mussel, yellow-brown with dark bands. Its name comes from artists, who once used the shells as little palettes to mix their paints in.',
+    build: () => jitter(part(new THREE.IcosahedronGeometry(0.03, 1).scale(2.2, 0.35, 0.8), '#4a3a1a', '#b89a4a', 0.05), 0.003, 85) },
+  { id: 'asian-clam', name: 'Asian clam shell', weight: 1.8, low: 0.8, mat: 'grain',
+    why: 'Leave it: this one is invasive, and moving shells, mud or water about helps it spread.',
+    text: 'An invasive clam from east Asia, first found in the Thames around 2004 and now one of the commonest shells in the river. Round and chunky, about 3 cm across, yellow-brown with strong concentric ridges.',
+    build: () => {
+      const g = new THREE.IcosahedronGeometry(0.016, 2).scale(1.15, 0.5, 1);
+      const p = g.attributes.position;
+      for (let i = 0; i < p.count; i++) p.setY(i, p.getY(i) * (1 + 0.12 * Math.sin(Math.hypot(p.getX(i), p.getZ(i)) * 520))); // growth ridges
+      return part(g, '#6a5420', '#c8a050', 0.03);
+    } },
+  { id: 'quagga-mussel', name: 'Quagga mussel shell', weight: 1.1, low: 0.8, mat: 'zebra',
+    why: 'Leave it: an invasive species that spreads on boats, kit and boots. Check, clean, dry!',
+    text: 'A close cousin of the zebra mussel from the rivers of Ukraine, found in the Thames catchment in 2014. Paler and rounder than a zebra mussel, it carpets hard surfaces in huge numbers and smothers native mussels.',
+    build: () => merge([0, 1].map((i) => part(new THREE.IcosahedronGeometry(0.013, 0).scale(1.5, 0.7, 1).rotateY(i * 1.2).translate(i * 0.014, 0.004, i * 0.006), '#ffffff', '#ffffff', 0.03))) },
+  { id: 'spire-snail', name: 'Jenkins’ spire snail', weight: 1.3, low: 0.9, mat: 'grain',
+    why: 'Leave it: it’s tiny, and there are millions of them.',
+    text: 'A tiny brown snail, about 5 mm tall, that arrived from New Zealand in the 1800s and is now everywhere in the brackish Thames. All of them are female: they reproduce without males, cloning themselves.',
+    build: () => part(new THREE.ConeGeometry(0.003, 0.009, 6, 3).translate(0, 0.0045, 0), '#2a2018', '#5a4a38', 0.02) },
+  { id: 'river-nerite', name: 'River nerite', weight: 0.6, low: 0.8, mat: 'glossy',
+    why: 'Leave it: a native snail, and a sign of clean, flowing water.',
+    text: 'A small, round native snail that grazes on stones, with a beautifully mottled shell of cream, purple and black zigzags. It closes its shell with a little door made of shell.',
+    build: () => part(new THREE.IcosahedronGeometry(0.0045, 1).scale(1.2, 0.8, 1).translate(0, 0.003, 0), '#3a2a3a', '#d8c8a0', 0.02) },
+  { id: 'bithynia', name: 'Common bithynia shell', weight: 0.7, low: 0.8, mat: 'grain',
+    why: 'Leave it: an empty shell from a native snail.',
+    text: 'A small native snail with a glossy, pale brown, cone-shaped shell, common in slow rivers and canals. Like the nerite it shuts itself in with a hard door, the operculum, when the tide goes out.',
+    build: () => part(new THREE.ConeGeometry(0.0045, 0.011, 7, 2).translate(0, 0.005, 0), '#5a4a30', '#b8a070', 0.02) },
+  { id: 'ramshorn', name: 'Great ramshorn snail shell', weight: 0.4, low: 0.7, mat: 'glossy',
+    why: 'Leave it: it’s a native, washed down from quieter water upstream.',
+    text: 'A native freshwater snail with a flat, coiled shell like a ram’s horn, dark brown and up to 3 cm across. Its blood has red haemoglobin, like ours, to cope with water low in oxygen.',
+    build: () => part(new THREE.TorusGeometry(0.009, 0.0045, 5, 12).rotateX(Math.PI / 2).scale(1, 1.4, 1).translate(0, 0.004, 0), '#2a1a12', '#6a4a30', 0.02) },
+  { id: 'scallop', name: 'Scallop shell', weight: 0.6, low: 0.4, mat: 'soft',
+    why: 'Leave it: it’s food waste, not wildlife.',
+    text: 'Scallops don’t live in the Thames: they’re sea creatures, and the river here is far too fresh for them. These shells were eaten in London and thrown away, from Victorian oyster bars to today’s restaurants. The scallop was also the badge of medieval pilgrims to Santiago de Compostela.',
+    build: () => {
+      const parts = [];
+      for (let i = 0; i < 9; i++) {
+        const a = -0.9 + (i / 8) * 1.8; // ribs fanning out from the hinge
+        parts.push(part(new THREE.BoxGeometry(0.006, 0.004, 0.05).translate(0, 0.002, 0.025).rotateY(a), '#b8805a', '#f0c8a0', 0.03));
+      }
+      parts.push(part(new THREE.CylinderGeometry(0.045, 0.045, 0.003, 16, 1, false, -0.95, 1.9).translate(0, 0.001, 0), '#c8906a', '#f0d0b0', 0.04));
+      parts.push(part(new THREE.BoxGeometry(0.03, 0.004, 0.008).translate(0, 0.002, -0.002), '#a8704a', '#d8a880', 0.03)); // the hinge "ears"
+      return merge(parts);
+    } },
   // ---- the built river: rubble, ironwork and odds and ends (big ones are shown nearer life size)
   { id: 'brick', name: 'Half a brick', weight: 3, low: 0.3, mat: 'grain', scale: 1.4, big: true, built: true,
     why: 'Leave it: the foreshore is made of this stuff, and it helps hold the beach together.',
