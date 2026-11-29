@@ -287,7 +287,7 @@ export function createAudio() {
         const b = ctx.createBufferSource();
         b.buffer = noiseBuf;
         const bf = ctx.createBiquadFilter();
-        bf.type = 'bandpass'; bf.frequency.value = root * 1.5; bf.Q.value = 2;
+        bf.type = 'bandpass'; bf.frequency.value = notes[0].f * 1.5; bf.Q.value = 2;
         const bg = ctx.createGain();
         bg.gain.setValueAtTime(0.0001, t0);
         bg.gain.setTargetAtTime(0.012, t0, 0.05);
