@@ -138,12 +138,16 @@ export function createTraffic(scene) {
   }
 
   let frame = 0;
+  let trainNear = 0;
   return {
     pools,
+    /** 0..1: how close a train on a railway bridge is (for its rumble). */
+    get trainNear() { return trainNear; },
     update(time, playerS, camPos) {
       // half rate is plenty for distant traffic
       if ((frame++ & 1) === 1) return;
       for (const k in pools) pools[k].count = 0;
+      trainNear = 0;
       for (const p of plans) {
         const dist = Math.abs(p.s - playerS);
         if (dist > 900) continue;
@@ -161,6 +165,7 @@ export function createTraffic(scene) {
               if (u < 0 || u > L) continue;
               const x = a.dir > 0 ? p.x0 + u : p.x1 - u;
               put(pools.carriage, p, x, a.z, a.dir, a.colour);
+              if (dist < 350) trainNear = Math.max(trainNear, 1 - dist / 350);
             }
             continue;
           }

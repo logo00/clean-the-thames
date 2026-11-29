@@ -21,9 +21,15 @@ import { createMudlarks } from './npcs.js';
 import { createMoorings } from './moorings.js';
 import { createTraffic } from './traffic.js';
 import { createSunbathers } from './sunbathers.js';
+import { newlyCompletedSets } from './sets.js';
 import { blankStats, placeName, ACHIEVEMENTS, today, makeDaily, dailyEvent } from './goals.js';
 import { createAudio } from './audio.js';
 import { createFx, createFpsMeter } from './fx.js';
+import { createDaylight } from './daylight.js';
+import { createEvents } from './events.js';
+import { createEndFog } from './endfog.js';
+import { buildPutney } from './putney.js';
+import { setNightLevel } from './lamps.js';
 import { resolveQuality, getQualityChoice, setQualityChoice } from './settings.js';
 import { TRASH_BY_ID } from './items.js';
 import {
@@ -66,11 +72,14 @@ Object.assign(sun.shadow.camera, { left: -30, right: 30, top: 30, bottom: -30, n
 sun.shadow.bias = -0.0005;
 scene.add(sun, sun.target);
 const SUN_OFFSET = new THREE.Vector3(-25, 40, 35);
+const sunOff = new THREE.Vector3();
+const lampGlow = new THREE.Color();
 
 // ---------------------------------------------------------------- world
 const tide = createTide();
+const daylight = createDaylight();
 const weather = createWeather(scene, {
-  sky: scene.userData.sky, sun, hemi, fog: scene.fog,
+  sky: scene.userData.sky, sun, hemi, fog: scene.fog, daylight,
   onChange: (st) => { if (st === 2) ui.toast('A spot of drizzle…'); },
 });
 const audio = createAudio();
@@ -79,6 +88,7 @@ const progress = loadProgress();
 const trash = createTrashField(scene, { isBlocked: (...a) => world.isBlocked(...a) || moorings.blocks(...a), level: () => tide.level });
 const world = createWorld(scene, { waterMaterial: water.material, trash, quality });
 const city = createCity(scene, { loadR: quality.loadR, lite: quality.name === 'low' });
+const endFog = createEndFog(scene, { fogNear: quality.fogNear, fogFar: quality.fogFar });
 
 // boat wakes: each one lifts the water at the shore for a few seconds
 const wakes = [];
@@ -91,6 +101,19 @@ const moorings = createMoorings(scene, { level: () => tide.level });
 const traffic = createTraffic(scene);
 const sunbathers = createSunbathers(scene, { level: () => tide.level, sunny: () => weather.label === 'sunny' });
 const mudlarks = createMudlarks(scene, { level: () => tide.level, onGreet: (msg) => ui.toast(msg) });
+// how busy it sounds: the middle of town (Westminster to London Bridge) is loudest, road bridges
+// add their own traffic, trains rumble over railway bridges, and the Putney reach has rowing crews
+const ROAD_BRIDGES = RIVER.bridges.filter((b) => !/Railway|Hungerford|Grosvenor|Millennium/.test(b.name));
+const sWestminster = RIVER.bridges.find((b) => b.name === 'Westminster Bridge')?.s ?? 9400;
+function soundOfPlace(s) {
+  const central = Math.max(0, 1 - Math.abs(s - (sWestminster + 1200)) / 3200);
+  let bridge = 0;
+  for (const b of ROAD_BRIDGES) bridge = Math.max(bridge, 1 - Math.abs(b.s - s) / 160);
+  const traffic = Math.min(1, 0.25 + central * 0.6 + bridge * 0.45 + (Math.abs(s - sWestminster) < 300 ? 0.2 : 0));
+  const rowing = boats.boats.some((b) => b.small && Math.abs(b.s - s) < 350) ? 1 : 0;
+  return { traffic, train: trafficTrain(), rowing };
+}
+const trafficTrain = () => traffic.trainNear;
 function wakeLevel(time) {
   let extra = 0;
   for (let i = wakes.length - 1; i >= 0; i--) {
@@ -104,6 +127,7 @@ function wakeLevel(time) {
   return extra;
 }
 const landmarks = buildLandmarks(scene);
+buildPutney(scene);
 const look = { ...DEFAULT_LOOK, ...(progress.look || {}) };
 const player = buildPlayer(scene, look);
 const controls = createControls({
@@ -132,9 +156,17 @@ const LANDMARKS = {
   westminster: RIVER.bridges.find((b) => b.name === 'Westminster Bridge')?.s,
 };
 
-const ui = createUI();
+const ui = createUI({
+  // washing a find at home: a splash, a little reputation, and its full ID card
+  onWash: (def) => { audio.wake(0.12); addRep(1); saveProgress(progress); ui.toast(`Washed the ${def.name.toLowerCase()}: it comes up beautifully.`, 'good'); },
+  onChange: () => saveProgress(progress),
+});
 const fx = createFx();
 const fpsMeter = createFpsMeter(renderer);
+const events = createEvents(scene, {
+  level: () => tide.level, tide, placeName,
+  toast: (m, k) => ui.toast(m, k), showInfo: (i) => ui.showInfo(i), addRep: (n) => addRep(n),
+});
 const map = createMap({ onTravel: travelTo });
 // title screen / how to play: shown on every visit, reopened from settings
 const titleEl = document.getElementById('title');
@@ -373,7 +405,7 @@ function collect(item) {
   if (item.kind === 'trash') {
     progress.bag.push(item.type.id);
     progress.totalTrash += 1;
-    addRep(1);
+    addRep(1 + events.onLitter()); // double while helping a clean-up crew
     stats.cleared += 1;
     stats.litter[item.type.id] = (stats.litter[item.type.id] || 0) + 1;
     const place = placeName(item.s);
@@ -382,7 +414,7 @@ function collect(item) {
     audio.pickup(item.type.id);
     // the low-tide mud holds the best finds
     const lowBonus = item.h < 0 ? 1.6 : 1;
-    if (Math.random() < Math.min(0.5, findChance(progress.totalTrash) * lowBonus)) {
+    if (Math.random() < Math.min(0.5, findChance(progress.totalTrash) * lowBonus * events.findBoost)) {
       const find = rollFind(progress.totalTrash, Math.random, regionBias(item.s, item.side, LANDMARKS));
       audio.glint();
       // reveal it in the mud just beside where the trash was
@@ -395,7 +427,7 @@ function collect(item) {
     }
   } else {
     const f = item.find;
-    const rec = progress.found[f.id] || { count: 0, first: Date.now() };
+    const rec = progress.found[f.id] || { count: 0, first: Date.now(), where: `${placeName(item.s)}, ${item.side > 0 ? 'north' : 'south'} bank` };
     rec.count += 1;
     const condition = rollCondition(Math.random, item.depth || 0);
     rec.best = Math.max(rec.best ?? -1, condition);
@@ -414,6 +446,12 @@ function collect(item) {
       },
     });
     audio.find(f.tier, fx.celebrate(f));
+    // finishing a collection set
+    for (const st of newlyCompletedSets(progress)) {
+      progress.sets[st.id] = Date.now();
+      addRep(st.reward);
+      setTimeout(() => ui.showInfo({ tag: 'Set complete', color: '#c9a640', title: st.name, sub: `${st.finds.length} finds collected · +${st.reward} reputation`, text: st.text, button: 'Wonderful' }), 400);
+    }
   }
   saveProgress(progress);
   refreshStats();
@@ -532,7 +570,7 @@ function floatNote(sym) {
 function playTune(kind) {
   const now = performance.now() / 1000;
   if (now < tuneUntil || modalOpen()) return;
-  const t = audio.tune(kind);
+  const t = audio.tune(kind, null, look.body);
   if (!t) return;
   const len = t.len;
   tuneUntil = now + len + 0.3;
@@ -546,7 +584,7 @@ function playTune(kind) {
   // a mudlark nearby sometimes joins in with the same tune
   const near = mudlarks.figures.some((f) => Math.hypot(f.root.position.x - state.x, f.root.position.z - state.z) < 30);
   if (near && Math.random() < 0.5) {
-    setTimeout(() => { audio.tune(kind, t.name); ui.toast(REPLIES[Math.floor(Math.random() * REPLIES.length)]); }, (len + 0.8) * 1000);
+    setTimeout(() => { audio.tune(kind, t.name, ['woman', 'man', 'other'][Math.floor(Math.random() * 3)]); ui.toast(REPLIES[Math.floor(Math.random() * REPLIES.length)]); }, (len + 0.8) * 1000);
   }
 }
 window.addEventListener('keydown', (e) => {
@@ -665,6 +703,7 @@ function tick() {
   watchPerformance(rawDt);
   fpsMeter.tick(rawDt);
   tide.update(dt);
+  daylight.update(dt);
   water.setLevel(tide.level + wakeLevel(time));
 
   // Movement relative to the camera's view.
@@ -775,8 +814,11 @@ function tick() {
     traffic.update(time, state.s);
     sunbathers.update(state.s);
     mudlarks.update(dt, { s: state.s, side: state.side, x: state.x, z: state.z }, 1 - tide.fraction);
+    events.update(dt, { s: state.s, side: state.side, x: state.x, z: state.z });
+    audio.setPlace(soundOfPlace(state.s));
   }
   city.update(state.s);
+  endFog.update(state.s);
   trash.update(dt, time, player.root.position);
   orbit.update(dt, player.root.position, false, state.heading, state.speed / 3.2);
   if (window.__camOverride) {
@@ -793,7 +835,13 @@ function tick() {
   map.setPlayer(state.x, state.z, where);
   savePosition();
 
-  sun.position.copy(player.root.position).add(SUN_OFFSET);
+  // the sun sinks towards the west as the day goes on
+  const dl = daylight.state;
+  sunOff.set(SUN_OFFSET.x * (1.6 - dl.elev * 0.6), 6 + (SUN_OFFSET.y - 6) * dl.elev, SUN_OFFSET.z * (0.4 + dl.elev * 0.6));
+  sun.position.copy(player.root.position).add(sunOff);
+  setNightLevel(dl.lights);
+  lampGlow.setRGB(1, 0.75, 0.4).multiplyScalar(dl.lights * 0.35);
+  water.setLight(dl.water, lampGlow);
   sun.target.position.copy(player.root.position);
   scene.userData.sky.position.copy(camera.position);
 
@@ -863,7 +911,7 @@ function updateTideGauge() {
   lastGauge = now;
   tideFill.style.width = `${(tide.fraction * 100).toFixed(0)}%`;
   const mins = Math.max(1, Math.round(tide.untilTurn / 60));
-  tideText.textContent = (tide.falling ? `going out · low in ${mins} min` : `coming in · high in ${mins} min`) + ` · ${weather.label}`;
+  tideText.textContent = (tide.falling ? `going out · low in ${mins} min` : `coming in · high in ${mins} min`) + ` · ${weather.label}${daylight.label !== 'day' ? ' · ' + daylight.label : ''}`;
 }
 
 // settings panel: sound and quality
@@ -872,8 +920,11 @@ function updateTideGauge() {
   const soundBtn = document.getElementById('set-sound');
   const note = document.getElementById('set-note');
   const seg = document.getElementById('set-quality');
+  const dayBtn = document.getElementById('set-day');
+  dayBtn.addEventListener('click', () => { daylight.enabled = !daylight.enabled; refresh(); });
   const refresh = () => {
     soundBtn.textContent = audio.muted ? 'Off' : 'On';
+    dayBtn.textContent = daylight.enabled ? 'Changes' : 'Always day';
     const choice = getQualityChoice();
     for (const b of seg.querySelectorAll('button')) b.classList.toggle('on', b.dataset.q === choice);
     note.textContent = choice === 'auto' ? `Auto chose ${quality.name} for this device.` : 'Changing quality reloads the game.';
@@ -902,4 +953,4 @@ requestAnimationFrame(() => {
 });
 
 // Handy for debugging in the browser console.
-window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks, moorings, traffic, sunbathers, fx };
+window.__game = { scene, camera, player, state, world, trash, renderer, progress, targeting, travelTo, tide, audio, quality, city, weather, boats, wildlife, mudlarks, moorings, traffic, sunbathers, fx, daylight, events };

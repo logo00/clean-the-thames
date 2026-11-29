@@ -3,7 +3,8 @@
 // flat / pyramid / dome roofs; parks and pitches on the ground; street and park trees.
 import * as THREE from 'three';
 import { surfaceMaterial } from './geometry.js';
-import { makeWindowTexture, makeGlassFacadeTexture, makeGrainTexture, makeWoodTexture } from './textures.js';
+import { makeWindowTexture, makeLitWindowTexture, makeGlassFacadeTexture, makeGrainTexture, makeWoodTexture } from './textures.js';
+import { onNightLevel } from './lamps.js';
 import { mulberry32 } from './noise.js';
 import { WALL_TOP } from './terrain.js';
 import { toRiver, bankAt } from './river.js';
@@ -80,10 +81,20 @@ function worthDrawing(b) {
   return true;
 }
 
+// places where a hand-built landmark replaces OpenStreetMap's footprints: [lat, lon, radius m]
+const KX = 111320 * Math.cos((51.49 * Math.PI) / 180), KZ = 110574;
+const REPLACED = [[51.48718, -0.12422, 62]].map(([lat, lon, r]) => [(lon + 0.15) * KX, -(lat - 51.49) * KZ, r]); // MI6
+
 function addBuilding(b, batches, rand) {
   const n = b.p.length / 2;
   if (n < 3) return;
   if (b.h >= 300) return; // the Shard is hand-built in landmarks.js
+  {
+    let cx = 0, cz = 0;
+    for (let i = 0; i < n; i++) { cx += b.p[i * 2]; cz += b.p[i * 2 + 1]; }
+    cx /= n; cz /= n;
+    if (REPLACED.some(([x, z, r]) => Math.hypot(cx - x, cz - z) < r)) return;
+  }
   const ring = [];
   for (let i = 0; i < n; i++) ring.push([b.p[i * 2], b.p[i * 2 + 1]]);
   const y0 = GROUND - 0.3 + (b.mh || 0);
@@ -152,6 +163,44 @@ function addBuilding(b, batches, rand) {
   }
 }
 
+function insideRing(x, z, p) {
+  let inside = false;
+  const n = p.length / 2;
+  for (let i = 0, j = n - 1; i < n; j = i++) {
+    const xi = p[i * 2], zi = p[i * 2 + 1], xj = p[j * 2], zj = p[j * 2 + 1];
+    if ((zi > z) !== (zj > z) && x < ((xj - xi) * (z - zi)) / (zj - zi) + xi) inside = !inside;
+  }
+  return inside;
+}
+
+/**
+ * Parks are wooded: scatter trees through each park (Bishop's Park, Wandsworth Park, Battersea Park,
+ * the Embankment gardens...) in loose clumps with open lawns between, but not on sports pitches.
+ */
+function parkTrees(data, rand, lite) {
+  const out = [];
+  const pitches = data.g.filter((g) => g.k === 'pitch');
+  const SP = lite ? 19 : 14;
+  for (const g of data.g) {
+    if (g.k === 'pitch') continue;
+    let x0 = Infinity, x1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+    for (let i = 0; i < g.p.length; i += 2) { x0 = Math.min(x0, g.p[i]); x1 = Math.max(x1, g.p[i]); z0 = Math.min(z0, g.p[i + 1]); z1 = Math.max(z1, g.p[i + 1]); }
+    if ((x1 - x0) * (z1 - z0) < 600) continue; // little grass verges stay open
+    for (let x = x0 + SP / 2; x < x1; x += SP) {
+      for (let z = z0 + SP / 2; z < z1; z += SP) {
+        // clumps and clearings: a slow wave decides how wooded each part of the park is
+        const clump = 0.5 + 0.5 * Math.sin(x * 0.021 + z * 0.013) * Math.cos(x * 0.008 - z * 0.019);
+        if (rand() > 0.25 + clump * 0.6) continue;
+        const px = x + (rand() - 0.5) * SP * 0.8, pz = z + (rand() - 0.5) * SP * 0.8;
+        if (!insideRing(px, pz, g.p) || pitches.some((q) => insideRing(px, pz, q.p))) continue;
+        out.push([px, pz, 0]);
+        if (out.length > 1800) return out;
+      }
+    }
+  }
+  return out;
+}
+
 function addGreen(g, batch) {
   const n = g.p.length / 2;
   const ring = [];
@@ -215,6 +264,13 @@ export function createCity(scene, { loadR = 520, lite = false } = {}) {
     bark: surfaceMaterial(makeWoodTexture()),
     leaves: surfaceMaterial(makeGrainTexture()),
   };
+  // windows light up at dusk: an emissive map with only the glass bright
+  mats.walls.emissiveMap = makeLitWindowTexture();
+  mats.walls.emissive = new THREE.Color('#ffcf88');
+  mats.walls.emissiveIntensity = 0;
+  mats.glass.emissive = new THREE.Color('#ffe2b0');
+  mats.glass.emissiveIntensity = 0;
+  onNightLevel((L) => { mats.walls.emissiveIntensity = L * 0.95; mats.glass.emissiveIntensity = L * 0.12; });
   // shared tree geometry (crown and trunk), tinted per instance
   const crownGeo = new THREE.IcosahedronGeometry(1, 0); // 20 faces: plenty for a low-poly tree
   const trunkGeo = new THREE.CylinderGeometry(0.25, 0.35, 1, 6).translate(0, 0.5, 0);
@@ -248,6 +304,7 @@ export function createCity(scene, { loadR = 520, lite = false } = {}) {
     for (const [key, batch] of Object.entries(batches)) { const m = batch.mesh(mats[key]); if (m) group.add(m); }
     const gm = green.mesh(mats.green);
     if (gm) { gm.castShadow = false; group.add(gm); }
+    data.t = data.t.concat(parkTrees(data, rand, lite));
     if (data.t.length) {
       const crowns = new THREE.InstancedMesh(crownGeo, mats.leaves, data.t.length);
       const trunks = new THREE.InstancedMesh(trunkGeo, mats.bark, data.t.length);

@@ -49,9 +49,16 @@ function buildFigure(body, look) {
   const b = BUILD[look.body] || BUILD.other;
   const skin = look.skin, hair = look.hair;
   // you wear a hi-vis vest over a navy jacket; other mudlarks dress in field greens and browns
+  // clean-up volunteers wear green tabards and carry litter pickers; the walk's guide wears tweed
   const field = look.outfit === 'field';
+  const volunteer = look.outfit === 'volunteer';
+  const guide = look.outfit === 'guide';
+  const walker = look.outfit === 'walker'; // people on the guided walk, in everyday coats
   const O = field
     ? { legs: ['#4a3a28', '#6a5438'], jacket: ['#3f4a2a', '#5a6a3a'], sleeve: ['#3a4426', '#54623a'], hat: ['#5a4630', '#7a6040'] }
+    : volunteer ? { legs: ['#22262c', '#343a42'], jacket: ['#232a38', '#2f3a4e'], sleeve: ['#232a38', '#2f3a4e'], hat: ['#1f5a32', '#2f7a46'] }
+    : walker ? { legs: ['#2a2e36', '#3e4450'], jacket: [shade(look.coat || '#5a6a7a', 0.75), look.coat || '#5a6a7a'], sleeve: [shade(look.coat || '#5a6a7a', 0.7), look.coat || '#5a6a7a'], hat: [shade(look.coat || '#5a6a7a', 0.6), shade(look.coat || '#5a6a7a', 0.85)] }
+    : guide ? { legs: ['#3a3428', '#524a3a'], jacket: ['#5a4430', '#7a6046'], sleeve: ['#54402c', '#745a42'], hat: ['#3a2e22', '#5a4a36'] }
     : { legs: ['#2e3a2c', '#3f4d3a'], jacket: ['#2f4256', '#3d556d'], sleeve: ['#2a3b4d', '#3d556d'], hat: ['#7a2323', '#a63a32'] };
 
   // Legs pivot at the hip so they can swing.
@@ -72,7 +79,15 @@ function buildFigure(body, look) {
   const torso = part(new THREE.BoxGeometry(b.torso, 0.58, 0.26), O.jacket[0], O.jacket[1], cloth);
   torso.position.y = 1.15;
   body.add(torso);
-  if (!field) {
+  if (volunteer) {
+    const tabard = part(new THREE.BoxGeometry(b.torso + 0.03, 0.46, 0.285), '#2a8a44', '#46b864', cloth);
+    tabard.position.y = 1.16;
+    body.add(tabard);
+  } else if (guide) {
+    const scarf = part(new THREE.BoxGeometry(b.torso * 0.8, 0.07, 0.29), '#8a2a2a', '#b84040', cloth);
+    scarf.position.y = 1.42;
+    body.add(scarf);
+  } else if (!field && !walker) {
     const vest = part(new THREE.BoxGeometry(b.torso + 0.02, 0.34, 0.28), '#c9a61c', '#e8cf3a', cloth);
     vest.position.y = 1.2;
     body.add(vest);
@@ -150,6 +165,28 @@ function buildFigure(body, look) {
     const boxG = part(new THREE.BoxGeometry(0.07, 0.06, 0.12).translate(0, 0.02, 0.05), '#1b1b1b', '#3a3a3a', soft);
     const coil = part(new THREE.TorusGeometry(0.12, 0.018, 4, 12).rotateX(Math.PI / 2).translate(0, -0.72, 0.78), '#1b1b1b', '#3a3a3a', soft);
     detector.add(shaft, boxG, coil);
+    body.add(detector);
+  } else if (volunteer) {
+    // a long-handled litter picker, held pointing down at the mud
+    detector = new THREE.Group();
+    detector.position.set(b.shoulder, 0.85, 0.08);
+    detector.add(
+      part(new THREE.CylinderGeometry(0.012, 0.012, 0.9, 5).rotateX(0.35).translate(0, -0.35, 0.16), '#8a8a86', '#c9c9c4', soft),
+      part(new THREE.BoxGeometry(0.06, 0.08, 0.04).translate(0, 0.1, 0), '#c8601a', '#f0904a', soft),
+      part(new THREE.BoxGeometry(0.05, 0.06, 0.02).translate(0, -0.8, 0.32), '#2a2a2a', '#4a4a4a', soft),
+    );
+    body.add(detector);
+  } else if (guide) {
+    const brim = part(new THREE.CylinderGeometry(0.24, 0.24, 0.02, 10), O.hat[0], O.hat[1], cloth);
+    brim.position.y = 1.67;
+    body.add(brim);
+    // a little flag on a pole, held up so the group can follow it
+    detector = new THREE.Group();
+    detector.position.set(b.shoulder, 1.0, 0.05);
+    detector.add(
+      part(new THREE.CylinderGeometry(0.012, 0.012, 1.4, 5).translate(0, 0.55, 0), '#5a4a36', '#8a7a5a', soft),
+      part(new THREE.BoxGeometry(0.02, 0.22, 0.3).translate(0, 1.15, 0.15), '#1f6a9a', '#3f9ad0', cloth),
+    );
     body.add(detector);
   }
 

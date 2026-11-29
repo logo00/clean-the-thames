@@ -5,9 +5,10 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 import { mulberry32 } from './noise.js';
 
 const CLEAR = { horizon: new THREE.Color('#d6e4ec'), zenith: new THREE.Color('#4f8cc8'), sun: 2.7, hemi: 1.25 };
+const WHITE = new THREE.Color('#ffffff');
 const GREY = { horizon: new THREE.Color('#b9bfc3'), zenith: new THREE.Color('#8a959e'), sun: 0.85, hemi: 1.75 };
 
-export function createWeather(scene, { sky, sun, hemi, fog, onChange }) {
+export function createWeather(scene, { sky, sun, hemi, fog, onChange, daylight }) {
   const rand = mulberry32((Date.now() / 60000) | 0);
   // state: 0 = clear, 1 = cloudy, 2 = drizzle
   let state = 0;
@@ -25,6 +26,13 @@ export function createWeather(scene, { sky, sun, hemi, fog, onChange }) {
   function paintSky() {
     const h = tmp.copy(CLEAR.horizon).lerp(GREY.horizon, cloud);
     const z = new THREE.Color().copy(CLEAR.zenith).lerp(GREY.zenith, cloud);
+    // time of day tints the sky (a little less under heavy cloud, except at dusk)
+    if (daylight) {
+      const d = daylight.state;
+      const k = d.amt * (1 - cloud * 0.35 * (1 - d.lights));
+      h.lerp(d.hor, k);
+      z.lerp(d.zen, k);
+    }
     for (let i = 0; i < pos.count; i++) {
       const t = Math.max(0, (pos.getY(i) - 0) / (max.y - 0));
       const c = new THREE.Color().copy(h).lerp(z, Math.pow(t, 0.6));
@@ -101,20 +109,24 @@ export function createWeather(scene, { sky, sun, hemi, fog, onChange }) {
       cloud += (wantCloud - cloud) * Math.min(1, dt * 0.06);
       rain += (wantRain - rain) * Math.min(1, dt * 0.15);
 
-      sun.intensity = CLEAR.sun + (GREY.sun - CLEAR.sun) * cloud;
-      hemi.intensity = CLEAR.hemi + (GREY.hemi - CLEAR.hemi) * cloud;
+      const d = daylight?.state;
+      sun.intensity = (CLEAR.sun + (GREY.sun - CLEAR.sun) * cloud) * (d ? d.sun : 1);
+      if (d) sun.color.copy(d.sunCol);
+      hemi.intensity = (CLEAR.hemi + (GREY.hemi - CLEAR.hemi) * cloud) * (d ? d.hemi : 1);
       paintTimer -= dt;
       if (paintTimer <= 0) { paintTimer = 0.5; paintSky(); }
 
       // more and greyer clouds as cover builds
       const showN = Math.round(4 + cloud * (puffs.length - 4));
-      const shade = 1 - cloud * 0.4;
+      // clouds pick up the sunset and go dark at dusk
+      const shade = (1 - cloud * 0.4) * (d ? 0.35 + 0.65 * Math.min(1, d.hemi * 1.2) : 1);
       puffs.forEach((m, i) => {
         const u = m.userData;
         u.a += u.speed * dt * 0.1;
         m.position.set(camPos.x + Math.cos(u.a) * u.d, u.y, camPos.z + Math.sin(u.a) * u.d);
         m.visible = i < showN;
-        m.material.color.setRGB(shade, shade, shade * 1.02);
+        if (d && d.amt > 0.5) m.material.color.copy(d.hor).lerp(WHITE, 0.45).multiplyScalar(shade);
+        else m.material.color.setRGB(shade, shade, shade * 1.02);
       });
 
       rainMat.opacity = rain * 0.45;

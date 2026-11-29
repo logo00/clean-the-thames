@@ -187,6 +187,21 @@ export function makeWindowTexture() {
   });
 }
 
+/** Emissive partner to makeWindowTexture: black everywhere except the glass, which glows. */
+export function makeLitWindowTexture() {
+  return canvasTexture(128, (ctx, s) => {
+    ctx.fillStyle = '#000';
+    ctx.fillRect(0, 0, s, s);
+    const g = ctx.createLinearGradient(0, s * 0.24, 0, s * 0.78);
+    g.addColorStop(0, 'rgb(255,236,190)');
+    g.addColorStop(1, 'rgb(200,150,90)');
+    ctx.fillStyle = g;
+    ctx.fillRect(s * 0.26, s * 0.24, s * 0.48, s * 0.54);
+    ctx.fillStyle = '#000';
+    ctx.fillRect(s * 0.49, s * 0.24, s * 0.02, s * 0.54);
+  });
+}
+
 /** Curtain-wall glazing for modern towers: big dark panes and thin mullions. */
 export function makeGlassFacadeTexture() {
   return canvasTexture(128, (ctx, s) => {

@@ -36,6 +36,9 @@ export function createAudio() {
   let nextGull = 6;
   let nextWave = 10;
   let rainGain = null;
+  let trafficGain = null, trainGain = null, hum = null;
+  let place = { traffic: 0, train: 0, rowing: 0 };
+  let nextCoach = 6;
 
   function noiseBuffer() {
     const len = ctx.sampleRate * 2;
@@ -82,7 +85,31 @@ export function createAudio() {
     hf.type = 'lowpass'; hf.frequency.value = 160;
     const hg = ctx.createGain();
     hg.gain.value = 0.07;
+    hum = hg;
     loopNoise().connect(hf).connect(hg).connect(master);
+
+    // road traffic: a busier, brighter rumble in the middle of town and near the road bridges
+    const tf = ctx.createBiquadFilter();
+    tf.type = 'bandpass'; tf.frequency.value = 340; tf.Q.value = 0.5;
+    trafficGain = ctx.createGain();
+    trafficGain.gain.value = 0;
+    const surge = ctx.createGain(); // cars coming and going
+    surge.gain.value = 0.7;
+    const sl = ctx.createOscillator(); sl.frequency.value = 0.09;
+    const sa = ctx.createGain(); sa.gain.value = 0.3;
+    sl.connect(sa).connect(surge.gain); sl.start();
+    loopNoise().connect(tf).connect(surge).connect(trafficGain).connect(master);
+
+    // a train crossing a railway bridge: deep rumble with the clatter of wheels over rail joints
+    const trf = ctx.createBiquadFilter();
+    trf.type = 'lowpass'; trf.frequency.value = 220; trf.Q.value = 1.2;
+    const clat = ctx.createGain(); clat.gain.value = 0.65;
+    const cl = ctx.createOscillator(); cl.type = 'square'; cl.frequency.value = 3.2;
+    const ca = ctx.createGain(); ca.gain.value = 0.35;
+    cl.connect(ca).connect(clat.gain); cl.start();
+    trainGain = ctx.createGain();
+    trainGain.gain.value = 0;
+    loopNoise().connect(trf).connect(clat).connect(trainGain).connect(master);
 
     // soft rain patter, silent until it drizzles
     const rf = ctx.createBiquadFilter();
@@ -90,6 +117,36 @@ export function createAudio() {
     rainGain = ctx.createGain();
     rainGain.gain.value = 0;
     loopNoise().connect(rf).connect(rainGain).connect(master);
+  }
+  /**
+   * A rowing coach calling through a megaphone from a launch: a few muffled, buzzy syllables
+   * ("Ready... row!", "Long and strong!"), heard across the water.
+   */
+  function coach() {
+    const t0 = now();
+    const n = 2 + Math.floor(Math.random() * 3);
+    const pan = (Math.random() - 0.5) * 1.2;
+    let t = t0;
+    for (let i = 0; i < n; i++) {
+      const dur = 0.16 + Math.random() * 0.22;
+      const o = ctx.createOscillator();
+      o.type = 'sawtooth';
+      const f0 = 150 + Math.random() * 60;
+      o.frequency.setValueAtTime(f0 * (i === n - 1 ? 1.25 : 1), t);
+      o.frequency.linearRampToValueAtTime(f0 * (i === n - 1 ? 0.85 : 1.05), t + dur);
+      const bp = ctx.createBiquadFilter(); // the tinny horn of a megaphone
+      bp.type = 'bandpass'; bp.frequency.value = 1100 + Math.random() * 400; bp.Q.value = 2.5;
+      const g = ctx.createGain();
+      g.gain.setValueAtTime(0.0001, t);
+      g.gain.exponentialRampToValueAtTime(0.05, t + 0.03);
+      g.gain.setValueAtTime(0.05, t + dur - 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+      const p = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+      o.connect(bp).connect(g);
+      if (p) { p.pan.value = pan; g.connect(p).connect(master); } else g.connect(master);
+      o.start(t); o.stop(t + dur + 0.05);
+      t += dur + (i === n - 2 ? 0.35 : 0.08);
+    }
   }
   // browsers only allow sound after the player interacts
   for (const ev of ['pointerdown', 'keydown', 'touchstart']) window.addEventListener(ev, start, { once: false, passive: true });
@@ -178,7 +235,17 @@ export function createAudio() {
       }
       nextGull -= dt;
       if (nextGull <= 0) { gull(); nextGull = 8 + Math.random() * 20; }
+      // sound of the place
+      trafficGain.gain.setTargetAtTime(place.traffic * 0.05, now(), 1.5);
+      hum.gain.setTargetAtTime(0.05 + place.traffic * 0.04, now(), 2);
+      trainGain.gain.setTargetAtTime(place.train * 0.22, now(), 0.6);
+      if (place.rowing > 0) {
+        nextCoach -= dt;
+        if (nextCoach <= 0) { coach(); nextCoach = 7 + Math.random() * 14; }
+      }
     },
+    /** What's around: traffic (0..1), a train on a nearby bridge (0..1), rowing crews out (0/1). */
+    setPlace(p) { place = p; },
     /** A boat's wake breaking on the beach. */
     wake(amp) { if (ctx) wave(Math.min(0.12, 0.03 + amp * 0.3)); },
     /** A footstep: a soft wet squelch in the mud, or (onMud false) a low crunch of gravel. */
@@ -249,11 +316,13 @@ export function createAudio() {
      * vibrato and slides between notes; humming is soft, low and muffled.
      * Returns { len (seconds), name }, or null before the audio has started.
      */
-    tune(kind = 'whistle', pick = null) {
+    tune(kind = 'whistle', pick = null, voice = 'other') {
       if (!ctx) return null;
       const whistle = kind === 'whistle';
       const T = pick ? TUNES.find((t) => t.name === pick) || TUNES[0] : TUNES[Math.floor(Math.random() * TUNES.length)];
-      const shift = Math.round((whistle ? 83 : 50) - T.mean); // whistled high, hummed low
+      // whistled high; hummed in the character's own range (higher for a woman's voice)
+      const humAt = { woman: 60, other: 55, man: 49 }[voice] ?? 55;
+      const shift = Math.round((whistle ? 83 : humAt) - T.mean);
       const beat = (60 / T.bpm) * (whistle ? 1 : 1.12);
       const notes = T.notes.map(([m, b]) => ({ f: 440 * 2 ** ((m + shift - 69) / 12), d: b * beat }));
       const t0 = now() + 0.05;

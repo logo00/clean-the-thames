@@ -122,10 +122,17 @@ export function createScatterKit({ density = 1, lite = false } = {}) {
   const materials = {};
   for (const [k, map] of Object.entries(maps)) materials[k] = surfaceMaterial(map);
 
+  // Types with the same shape and texture share one geometry, so they can be drawn as one batch
+  // (e.g. pebbles, coal and flint are all "pebble" shapes on the grain texture): far fewer draw calls.
+  const batchKey = (t, v) => `${t.shape}:${t.map}:${v}`;
+  const shared = new Map();
   const geos = TYPES.map((t, ti) => {
     const list = [];
     for (let v = 0; v < t.variants; v++) {
+      const key = batchKey(t, v);
+      if (shared.has(key)) { list.push(shared.get(key)); continue; }
       const g = SHAPES[t.shape](ti * 31 + v * 7 + 1);
+      shared.set(key, g);
       boxUV(g, 0.5);
       verticalGradient(g, '#7a7a7a', '#ffffff', 0.06); // neutral shading; hue comes from instance tint
       list.push(g);
@@ -155,6 +162,7 @@ export function createScatterKit({ density = 1, lite = false } = {}) {
       const f = (s - s0) / 2, i = Math.min(wrackSamples.length - 2, Math.max(0, Math.floor(f)));
       return wrackSamples[i] + (wrackSamples[i + 1] - wrackSamples[i]) * (f - i);
     };
+    const batches = new Map(); // batch key -> { geo, map, view, shadow, list: [{ t, it }] }
     TYPES.forEach((t, ti) => {
       if (lite && LITE_SKIP.has(t.name)) return;
       const rand = mulberry32(ti * 1000 + Math.round(s0) * 3 + sideSeed + 5000);
@@ -194,11 +202,19 @@ export function createScatterKit({ density = 1, lite = false } = {}) {
         }
       }
 
-      for (let v = 0; v < t.variants; v++) {
-        const mine = items.filter((it) => it.v === v);
-        if (!mine.length) continue;
-        const mesh = new THREE.InstancedMesh(geos[ti][v], materials[t.map], mine.length);
-        mine.forEach((it, k) => {
+      for (const it of items) {
+        const key = batchKey(t, it.v);
+        if (!batches.has(key)) batches.set(key, { geo: geos[ti][it.v], map: t.map, view: 0, shadow: false, list: [] });
+        const b = batches.get(key);
+        b.view = Math.max(b.view, t.view);
+        b.shadow = b.shadow || !!t.shadow;
+        b.list.push({ t, it });
+      }
+    });
+    for (const b of batches.values()) {
+      {
+        const mesh = new THREE.InstancedMesh(b.geo, materials[b.map], b.list.length);
+        b.list.forEach(({ t, it }, k) => {
           const size = t.size[0] + (t.size[1] - t.size[0]) * it.r1 * it.r1;
           const [sx, sy, sz] = t.stretch;
           sc.set(
@@ -227,12 +243,12 @@ export function createScatterKit({ density = 1, lite = false } = {}) {
         mesh.instanceMatrix.needsUpdate = true;
         mesh.instanceColor.needsUpdate = true;
         mesh.computeBoundingSphere();
-        mesh.castShadow = !!t.shadow;
+        mesh.castShadow = b.shadow;
         mesh.receiveShadow = true;
-        mesh.userData.view = t.view;
+        mesh.userData.view = b.view;
         meshes.push(mesh);
       }
-    });
+    }
     return meshes;
   }
 

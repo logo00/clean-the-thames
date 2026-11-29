@@ -34,6 +34,8 @@ const fragmentShader = /* glsl */ `
   uniform vec3 uDeep;
   uniform vec3 uShallow;
   uniform vec3 uFoam;
+  uniform vec3 uTint;
+  uniform vec3 uGlow;
   varying vec3 vWorld;
   varying float vGround;
   #include <fog_pars_fragment>
@@ -69,6 +71,9 @@ const fragmentShader = /* glsl */ `
 
     float alpha = mix(0.55, 0.95, smoothstep(0.0, 0.9, depth));
     alpha = max(alpha, foam * 0.7);
+    // time of day: tint and darken, plus warm glints of lamplight at dusk
+    col *= uTint;
+    col += uGlow * glint * 1.4;
     gl_FragColor = vec4(col, alpha);
     #include <colorspace_fragment>
     #include <fog_fragment>
@@ -85,6 +90,8 @@ export function createWaterMaterial({ pixel = 0.4, level = 0 } = {}) {
       uDeep: { value: new THREE.Color('#4b5a4c') },
       uShallow: { value: new THREE.Color('#7d7a5c') },
       uFoam: { value: new THREE.Color('#d8d5c6') },
+      uTint: { value: new THREE.Color(1, 1, 1) },
+      uGlow: { value: new THREE.Color(0, 0, 0) },
     },
   ]);
   const material = new THREE.ShaderMaterial({
@@ -100,5 +107,7 @@ export function createWaterMaterial({ pixel = 0.4, level = 0 } = {}) {
     material,
     update(time) { uniforms.uTime.value = time; },
     setLevel(y) { uniforms.uLevel.value = y; },
+    /** Time-of-day colour: multiply (tint) and lamplight sparkle (glow). */
+    setLight(tint, glow) { uniforms.uTint.value.copy(tint); uniforms.uGlow.value.copy(glow); },
   };
 }

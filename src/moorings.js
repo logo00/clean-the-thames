@@ -7,6 +7,7 @@ import { makeSoftTexture, makeWindowTexture, makeWoodTexture } from './textures.
 import { RIVER, toWorld, toRiver, bankAt, headingAt } from './river.js';
 import { groundHeight, WALL_TOP } from './terrain.js';
 import { mulberry32 } from './noise.js';
+import { glowPoints } from './lamps.js';
 
 const bridgeS = (name) => RIVER.bridges.find((b) => b.name === name)?.s ?? 0;
 const jumpS = (name) => RIVER.jumps.find((j) => j.name === name)?.s ?? 0;
@@ -92,6 +93,7 @@ function pier(name) {
   const back = sign.clone();
   back.rotation.y = Math.PI;
   g.add(sign, back);
+  g.add(glowPoints([[-9, 3.2, 0], [0, 3.2, 0], [9, 3.2, 0], [-20, 2.2, -4], [20, 2.2, -4], [-20, 2.2, 4], [20, 2.2, 4]], 'lamp'));
   return { group: g, L, B };
 }
 
@@ -154,6 +156,10 @@ function houseboat(r) {
   }
   const g = new THREE.Group();
   g.add(mesh(p, mats().paint), mesh(win, mats().windows), mesh(deck, mats().wood), mesh(plants, mats().paint));
+  // warm lit windows after dark
+  const lights = [];
+  for (let x = -L * 0.08 - cl * 0.4; x <= -L * 0.08 + cl * 0.4; x += 2.2) for (const z of [-B / 2 + 0.2, B / 2 - 0.2]) if (r() < 0.75) lights.push([x, 2.05, z]);
+  if (lights.length) g.add(glowPoints(lights, 'warm'));
   // tint the cabin glazing towards the cabin colour
   return { group: g, L, B };
 }

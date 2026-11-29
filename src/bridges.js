@@ -9,6 +9,7 @@ import { boxUV, verticalGradient, surfaceMaterial } from './geometry.js';
 import { makeStoneBlockTexture, makeSoftTexture, makeGrainTexture, makeWoodTexture } from './textures.js';
 import { frameAt, bankAt } from './river.js';
 import { WALL_TOP } from './terrain.js';
+import { glowPoints } from './lamps.js';
 
 const BED = -6;           // piers start below the riverbed
 const APPROACH = 22;      // deck carries on this far onto land past each wall
@@ -35,7 +36,17 @@ const shade = (hex, k) => '#' + new THREE.Color(hex).multiplyScalar(k).getHexStr
 
 /** Collects parts per material and merges them into one mesh per material. */
 class Kit {
-  constructor() { this.parts = {}; this.solid = {}; }
+  constructor() { this.parts = {}; this.solid = {}; this.glow = {}; }
+  /** A light that glows at dusk (kind: lamp | bulb). */
+  light(kind, x, y, z) { (this.glow[kind] ??= []).push([x, y, z]); }
+  /** A string of bulbs every step metres along a polyline of [x, y, z] points. */
+  bulbs(pts, step = 1.3) {
+    for (let i = 0; i < pts.length - 1; i++) {
+      const [a, b] = [pts[i], pts[i + 1]];
+      const len = Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      for (let d = 0; d < len; d += step) { const t = d / len; this.light('bulb', a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t); }
+    }
+  }
   add(mat, geo, color, { dark = 0.72, uv = 2.5, solid = false } = {}) {
     boxUV(geo, uv);
     verticalGradient(geo, shade(color, dark), color, 0.035);
@@ -62,6 +73,7 @@ class Kit {
         if (isSolid) solids.push(m);
       }
     }
+    for (const [kind, list] of Object.entries(this.glow)) if (list.length) group.add(glowPoints(list, kind));
     return { group, solids };
   }
 }
@@ -185,6 +197,7 @@ function deckAndParapets(kit, c, x0, x1) {
         kit.add('metal', cyl(0.09, 0.13, 4.6, x, top + 1.1, z, 6), c.lampColor || '#2a2f2a');
         kit.add('metal', box(0.42, 0.5, 0.42, x, top + 5.9, z), c.lampColor || '#2a2f2a');
         kit.add('lamp', box(0.32, 0.36, 0.32, x, top + 5.85, z), '#fff3c8', { dark: 1 });
+        kit.light('lamp', x, top + 5.85, z);
       }
     }
   }
@@ -333,6 +346,7 @@ const TYPES = {
       ];
       for (const pts of segs) {
         kit.add('paint', tube(pts, 0.32), c.cable, { dark: 0.9 });
+        kit.bulbs(pts, 2.2); // Chelsea's cables are lit too
         for (let x = Math.ceil(pts[0][0] / 4) * 4; x < pts[pts.length - 1][0]; x += 4) {
           const y = cableY(pts, x);
           if (y && y - c.deckY > 0.6) kit.add('paint', span(x - 0.05, x + 0.05, c.deckY + 0.2, y, z - 0.05, z + 0.05), c.cable, { dark: 0.9 });
@@ -354,6 +368,8 @@ const TYPES = {
     for (const p of towers) {
       for (const z of [-hw - 0.5, hw + 0.5]) {
         kit.add('paint', cyl(0.9, 1.1, tH - under, p.x, under, z, 8), c.tower, { dark: 0.75 });
+        // bulbs running up each tower leg
+        for (const dx of [-1.15, 1.15]) kit.bulbs([[p.x + dx, c.deckY + 0.5, z], [p.x + dx, tH + 2, z]], 0.9);
         kit.add('paint', cyl(1.3, 1.3, 0.8, p.x, tH - 1, z, 8), c.trim);
         kit.add('paint', cyl(0.2, 1.1, 2.2, p.x, tH - 0.2, z, 8), c.tower);
         kit.add('paint', box(0.4, 0.4, 0.4, p.x, tH + 2.2, z), c.trim);
@@ -374,6 +390,7 @@ const TYPES = {
         kit.add('paint', tube(pts, 0.22, 4), c.cable, { dark: 0.95 });
         // the string of lights the bridge is famous for
         for (let k = 1; k < pts.length - 1; k++) kit.add('lamp', box(0.22, 0.22, 0.22, ...pts[k]), '#fff3c8', { dark: 1 });
+        kit.bulbs(pts, 1.1); // thousands of bulbs outline the chains at night
       }
       // straight stays fanning out from each tower top
       for (const tx of [a, b]) {
@@ -382,6 +399,7 @@ const TYPES = {
             const ex = tx + dir * k * 7.5;
             if (ex < xS - 2 || ex > xN + 2) continue;
             kit.add('paint', tube([[tx, tH - 2, z], [ex, c.deckY + 0.4, z]], 0.07, 4), c.cable, { dark: 0.95 });
+            kit.bulbs([[tx, tH - 2, z], [ex, c.deckY + 0.4, z]], 1.6);
           }
         }
       }
@@ -632,7 +650,7 @@ const CONFIGS = {
   'Battersea Bridge': { type: 'ironArch', spans: 5, deckY: 11.5, width: 12, deckThick: 1, springY: 4, crownGap: 0.5, ribs: 6, arch: 'segmental',
     color: '#3f5f45', accent: '#c9a640', stone: '#a7a192', parapet: 'rail', rail: '#3f5f45', lamps: true, lampColor: '#3f5f45' },
   'Albert Bridge': { type: 'albert', spans: 3, deckY: 10.5, width: 12, deckThick: 0.9, towerH: 18,
-    tower: '#e2a6b0', trim: '#f3ece0', girder: '#d999a5', cable: '#f3ece0', stone: '#bdb7aa', parapet: 'rail', rail: '#e2a6b0' },
+    tower: '#f2efe8', trim: '#ffffff', girder: '#e6e2da', cable: '#f6f3ec', stone: '#bdb7aa', parapet: 'rail', rail: '#f2efe8' },
   'Chelsea Bridge': { type: 'suspension', spans: 3, deckY: 12, width: 20, deckThick: 1.2, towerH: 18,
     tower: '#e6e3da', cable: '#b8392e', girder: '#e6e3da', color: '#e6e3da', stone: '#a9a393', parapet: 'rail', rail: '#b8392e', lamps: true, lampColor: '#b8392e' },
   'Grosvenor Bridge': { type: 'ironArch', spans: 4, deckY: 11.5, width: 48, deckThick: 1.2, springY: 4, crownGap: 0.5, ribs: 12, arch: 'segmental',

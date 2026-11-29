@@ -2,7 +2,9 @@
 // w = metres out from the river wall towards the middle of the river (0 at the wall).
 import * as THREE from 'three';
 import { createNoise2D, fbm, smoothstep, clamp } from './noise.js';
-import { bankAt } from './river.js';
+import { bankAt, RIVER } from './river.js';
+
+const PUTNEY_S = RIVER.sPutney || 549; // Putney Bridge
 
 export const WALL_TOP = 7;     // embankment height above the starting water level
 export const CELL = 2;         // terrain polygon size near the banks
@@ -23,7 +25,9 @@ export function mudAt(s, w, side) {
   const o = side > 0 ? 0 : 300;
   const n = fbm(noiseM, s * 0.018 + o, w * 0.035, 3);
   const k = 0.28 * smoothstep(26, 50, w); // the low-tide zone is mostly mud
-  return smoothstep(0.16 - k, 0.36 - k, n) * smoothstep(6, 14, w) * smoothstep(72, 62, w);
+  // Putney Embankment, upstream of the bridge on the south bank, is a firm gravel hard where crews launch
+  const hard = side < 0 ? smoothstep(PUTNEY_S - 60, PUTNEY_S + 120, s) : 1;
+  return smoothstep(0.16 - k, 0.36 - k, n) * smoothstep(6, 14, w) * smoothstep(72, 62, w) * hard;
 }
 
 /**
@@ -52,7 +56,9 @@ export function wrackLineW(s, side) {
  */
 export function rawHeight(s, w, side) {
   const o = side > 0 ? 0 : 500; // decorrelate the two banks
-  const widthK = 0.75 + 0.55 * (fbm(noiseW, s * 0.0025 + o, side * 3.1, 3) * 0.5 + 0.5);
+  let widthK = 0.75 + 0.55 * (fbm(noiseW, s * 0.0025 + o, side * 3.1, 3) * 0.5 + 0.5);
+  // Putney's hard is a broad, gently sloping beach
+  if (side < 0) widthK += 0.45 * (1 - smoothstep(PUTNEY_S - 60, PUTNEY_S + 120, s));
   const x = w / widthK;
   let base;
   if (x < 4) base = 1.75 - x * 0.03;

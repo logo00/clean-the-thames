@@ -81,6 +81,10 @@
           <button type="button" data-q="low">Low</button>
         </div>
       </div>
+      <div class="set-row">
+        <span>Time of day</span>
+        <button class="ui-btn small" id="set-day" type="button">Changes</button>
+      </div>
       <div class="set-note" id="set-note"></div>
       <button class="ui-btn small wide" id="set-help" type="button">How to play</button>
       <div class="set-note">Map data © OpenStreetMap contributors</div>
@@ -103,7 +107,11 @@
         <h2 id="fc-name"></h2>
         <div class="find-era" id="fc-era"></div>
         <p id="fc-text"></p>
-        <button class="ui-btn primary" id="fc-close" type="button">Add to cabinet</button>
+        <div id="fc-id" class="fc-id hidden"></div>
+        <div class="fc-buttons">
+          <button class="ui-btn" id="fc-wash" type="button" hidden>Wash it</button>
+          <button class="ui-btn primary" id="fc-close" type="button">Add to cabinet</button>
+        </div>
       </div>
     </div>
 
@@ -115,6 +123,8 @@
         </div>
         <div class="cab-tabs" id="cab-tabs" role="tablist">
           <button type="button" data-tab="finds" class="on">Finds</button>
+          <button type="button" data-tab="shelves">Shelves</button>
+          <button type="button" data-tab="sets">Sets</button>
           <button type="button" data-tab="today">Today</button>
           <button type="button" data-tab="achievements">Achievements</button>
           <button type="button" data-tab="stats">Stats</button>

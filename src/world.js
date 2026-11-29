@@ -10,6 +10,7 @@ import { mulberry32 } from './noise.js';
 import { createScatterKit } from './scatter.js';
 import { buildAccess, buildWallBin, wallBinSpots, SLIP_HALF } from './stairs.js';
 import { pierAt } from './moorings.js';
+import { buildLamps } from './lamps.js';
 
 const WALL_BINS = wallBinSpots(pierAt);
 import { buildRelics } from './relics.js';
@@ -320,6 +321,7 @@ export function createWorld(scene, { waterMaterial, trash, quality = {} }) {
       ch.solid.push(...walls.solid);
       ch.group.add(...walls.solid, ...walls.other);
       ch.group.add(buildTimber(s0, s1, side));
+      ch.group.add(buildLamps(s0, s1, side));
       const relics = buildRelics(s0, s1, side, (s, w, sd, r) => !stairsAt(s, w, sd, r + 1));
       ch.group.add(relics.group);
       ch.relics = ch.relics || [];
